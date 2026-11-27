@@ -50,7 +50,10 @@ public interface ContractRepository extends JpaRepository<Contract, Long>,
      *       {@code COMPANY} (PJ).</li>
      * </ul>
      * Quando {@code query} é informado, busca case-insensitive no
-     * código formatado (via prefix/sequence/year), título ou descrição.
+     * código (via prefix/sequence/year — nas formas bruta
+     * {@code CL-1-2026} e formatada com padding {@code CL-001-2026},
+     * espelhando {@code Contract#formattedCode()}), no título ou na
+     * descrição.
      */
     @Query("""
             SELECT c FROM Contract c
@@ -58,7 +61,12 @@ public interface ContractRepository extends JpaRepository<Contract, Long>,
               AND (:query IS NULL
                 OR LOWER(c.title) LIKE LOWER(CONCAT('%', :query, '%'))
                 OR LOWER(c.description) LIKE LOWER(CONCAT('%', :query, '%'))
-                OR LOWER(CONCAT(c.prefix, '-', c.sequence, '-', c.year)) LIKE LOWER(CONCAT('%', :query, '%')))
+                OR LOWER(CONCAT(c.prefix, '-', c.sequence, '-', c.year)) LIKE LOWER(CONCAT('%', :query, '%'))
+                OR LOWER(CONCAT(c.prefix, '-',
+                    CASE WHEN c.sequence < 10 THEN '00'
+                         WHEN c.sequence < 100 THEN '0'
+                         ELSE '' END,
+                    c.sequence, '-', c.year)) LIKE LOWER(CONCAT('%', :query, '%')))
               AND (:from IS NULL OR c.validityDate >= :from)
               AND (:to IS NULL OR c.validityDate <= :to)
               AND (:year IS NULL OR FUNCTION('YEAR', c.validityDate) = :year)
