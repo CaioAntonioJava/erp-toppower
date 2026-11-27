@@ -128,10 +128,11 @@ public class ContractService {
     // ---------------------------------------------------------------------
 
     @Transactional(readOnly = true)
-    public PagedResponse<ContractResponse> getAll(ContractStatus status, Pageable pageable) {
-        Page<Contract> page = (status == null)
-                ? repository.findAll(pageable)
-                : repository.findByStatus(status, pageable);
+    public PagedResponse<ContractResponse> getAll(ContractStatus status,
+                                                  LocalDate from, LocalDate to,
+                                                  Integer year, String clientType,
+                                                  Pageable pageable) {
+        Page<Contract> page = repository.listAll(status, from, to, year, clientType, pageable);
         Page<ContractResponse> mapped = page.map(this::toResponseWithClient);
         return PagedResponse.from(mapped);
     }
@@ -154,14 +155,17 @@ public class ContractService {
      * Quando {@code query} é informado, exige no mínimo 2 caracteres.
      */
     @Transactional(readOnly = true)
-    public PagedResponse<ContractResponse> search(String query, ContractStatus status, Pageable pageable) {
+    public PagedResponse<ContractResponse> search(String query, ContractStatus status,
+                                                  LocalDate from, LocalDate to,
+                                                  Integer year, String clientType,
+                                                  Pageable pageable) {
         String trimmed = (query == null) ? null : query.trim();
         if (trimmed != null && !trimmed.isEmpty() && trimmed.length() < MIN_SEARCH_QUERY_LENGTH) {
             throw new IllegalArgumentException(
                     "O termo de busca deve ter ao menos " + MIN_SEARCH_QUERY_LENGTH + " caracteres");
         }
         Page<ContractResponse> mapped = repository
-                .searchByQuery(status, trimmed, pageable)
+                .searchByQuery(status, trimmed, from, to, year, clientType, pageable)
                 .map(this::toResponseWithClient);
         return PagedResponse.from(mapped);
     }

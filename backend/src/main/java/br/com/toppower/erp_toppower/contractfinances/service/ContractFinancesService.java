@@ -147,16 +147,20 @@ public class ContractFinancesService {
     // ---------------------------------------------------------------------
 
     /**
-     * Lista paginada dos controles de contrato, com busca opcional por
-     * código do contrato ou nome do cliente, já com os totais agregados
-     * dos lançamentos ATIVO (recebido, gasto, resultado e contagem).
+     * Lista paginada dos controles de contrato, com filtros combináveis e
+     * opcionais — busca por código do contrato ou nome do cliente,
+     * intervalo de data de vigência, ano da vigência e tipo de cliente —
+     * já com os totais agregados dos lançamentos ATIVO (recebido, gasto,
+     * resultado e contagem).
      */
     @Transactional(readOnly = true)
-    public PagedResponse<ContractFinanceControlResponse> listControls(String query, Pageable pageable) {
+    public PagedResponse<ContractFinanceControlResponse> listControls(String query,
+                                                                       LocalDate from, LocalDate to,
+                                                                       Integer year, String clientType,
+                                                                       Pageable pageable) {
         String trimmed = (query != null && !query.isBlank()) ? query.trim() : null;
-        Page<ContractFinanceControl> page = (trimmed == null)
-                ? controlRepository.findAll(pageable)
-                : controlRepository.searchControls(trimmed, pageable);
+        Page<ContractFinanceControl> page = controlRepository.searchControls(
+                trimmed, from, to, year, clientType, pageable);
         Map<Long, Totals> totalsById = totalsForControls(page.getContent());
         Page<ContractFinanceControlResponse> mapped = page.map(control -> {
             Totals t = totalsById.getOrDefault(control.getId(), new Totals());

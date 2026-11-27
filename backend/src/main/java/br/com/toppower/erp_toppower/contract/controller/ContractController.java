@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -84,7 +86,8 @@ public class ContractController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Listar contratos (paginado)",
             description = "Lista contratos paginados, ordenados pela data de vigência (mais recentes primeiro). "
-                    + "Filtro opcional por status.")
+                    + "Filtros opcionais combináveis: status (ATIVO/CONCLUIDO/INATIVO), intervalo de vigência "
+                    + "(from/to, inclusive), ano da vigência e tipo de cliente (CUSTOMER = PF, COMPANY = PJ).")
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAuthority('MODULE_CONTRACTS')")
     @ApiResponses({
@@ -98,9 +101,20 @@ public class ContractController {
             @Parameter(description = "Filtro opcional: ATIVO, CONCLUIDO ou INATIVO.", example = "ATIVO",
                     schema = @Schema(allowableValues = {"ATIVO", "CONCLUIDO", "INATIVO"}))
             @RequestParam(value = "status", required = false) ContractStatus status,
+            @Parameter(description = "Início do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(value = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Fim do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(value = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Ano da data de vigência (opcional).", example = "2026")
+            @RequestParam(value = "year", required = false) Integer year,
+            @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
+                    schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
+            @RequestParam(value = "clientType", required = false) String clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "validityDate", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(contractService.getAll(status, pageable));
+        return ResponseEntity.ok(contractService.getAll(status, from, to, year, clientType, pageable));
     }
 
     @GetMapping(value = "/next-code", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -125,10 +139,12 @@ public class ContractController {
 
     @GetMapping(value = "/search", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Buscar contratos (paginado)",
-            description = "Busca flexível: ambos os parâmetros são opcionais. "
+            description = "Busca flexível: todos os parâmetros são opcionais. "
                     + "Filtrar apenas por status: ?status=ATIVO. "
                     + "Filtrar por texto: ?query=CL-001. "
                     + "Combinar: ?status=ATIVO&query=prestação. "
+                    + "Filtros avançados: intervalo de vigência (from/to, inclusive), ano da vigência "
+                    + "(year) e tipo de cliente (clientType=CUSTOMER/COMPANY). "
                     + "Sem parâmetros: retorna todos (paginado). Match em código, título ou descrição.")
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAuthority('MODULE_CONTRACTS')")
@@ -148,9 +164,20 @@ public class ContractController {
             @Parameter(description = "Filtro OPCIONAL: ATIVO, CONCLUIDO ou INATIVO. Omitido = todos.",
                     example = "ATIVO", schema = @Schema(allowableValues = {"ATIVO", "CONCLUIDO", "INATIVO"}))
             @RequestParam(value = "status", required = false) ContractStatus status,
+            @Parameter(description = "Início do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(value = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Fim do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(value = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Ano da data de vigência (opcional).", example = "2026")
+            @RequestParam(value = "year", required = false) Integer year,
+            @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
+                    schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
+            @RequestParam(value = "clientType", required = false) String clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "validityDate", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(contractService.search(query, status, pageable));
+        return ResponseEntity.ok(contractService.search(query, status, from, to, year, clientType, pageable));
     }
 
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)

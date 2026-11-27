@@ -377,14 +377,15 @@ class ContractFinancesServiceTest {
         Pageable pageable = PageRequest.of(0, 20);
         ContractFinanceControl c1 = control(10L, 42L, "CL-001-2026");
         ContractFinanceControl c2 = control(11L, 43L, "CL-002-2026");
-        when(controlRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(c1, c2), pageable, 2));
+        when(controlRepository.searchControls(null, null, null, null, null, pageable))
+                .thenReturn(new PageImpl<>(List.of(c1, c2), pageable, 2));
         when(entryRepository.aggregateByControlIds(anyCollection(),
                 eq(ContractFinanceEntryStatus.ATIVO))).thenReturn(List.of(
                 new Object[]{10L, ContractFinanceEntryType.RECEBIDO, new BigDecimal("500.00"), 2L},
                 new Object[]{10L, ContractFinanceEntryType.MATERIAL, new BigDecimal("200.00"), 1L},
                 new Object[]{11L, ContractFinanceEntryType.TERCEIROS, new BigDecimal("100.00"), 1L}));
 
-        var result = service.listControls(null, pageable);
+        var result = service.listControls(null, null, null, null, null, pageable);
 
         assertEquals(2, result.content().size());
         var first = result.content().get(0);

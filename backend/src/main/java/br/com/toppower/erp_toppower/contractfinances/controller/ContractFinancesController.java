@@ -64,9 +64,11 @@ public class ContractFinancesController {
 
     @GetMapping(value = "/controls", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Lista os controles do financeiro de contratos",
-            description = "Lista paginada dos controles de contrato, com busca opcional por "
-                    + "código do contrato ou nome do cliente, já com os totais agregados "
-                    + "(recebido, gasto, resultado) dos lançamentos ATIVO.")
+            description = "Lista paginada dos controles de contrato com filtros combináveis e "
+                    + "opcionais: busca por código do contrato ou nome do cliente, intervalo de "
+                    + "data de vigência (from/to, inclusive), ano da vigência e tipo de cliente "
+                    + "(CUSTOMER = PF, COMPANY = PJ). Inclui os totais agregados (recebido, gasto, "
+                    + "resultado) dos lançamentos ATIVO.")
     @PreAuthorize("hasAuthority('MODULE_CONTRACT_FINANCES')")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Controles listados.",
@@ -79,10 +81,21 @@ public class ContractFinancesController {
             @Parameter(description = "Termo de busca (código do contrato ou nome do cliente).")
             @RequestParam(required = false)
             String query,
+            @Parameter(description = "Início do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Fim do intervalo de vigência (yyyy-MM-dd, inclusive; opcional).")
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @Parameter(description = "Ano da data de vigência (opcional).", example = "2026")
+            @RequestParam(required = false) Integer year,
+            @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
+                    schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
+            @RequestParam(required = false) String clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "contractDate",
                     direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(service.listControls(query, pageable));
+        return ResponseEntity.ok(service.listControls(query, from, to, year, clientType, pageable));
     }
 
     @GetMapping(value = "/controls/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
