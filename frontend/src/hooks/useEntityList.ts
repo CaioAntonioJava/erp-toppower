@@ -108,6 +108,11 @@ export function useEntityList<
     apiRef.current = api
   }, [api])
 
+  // Sequência de requisições: respostas de chamadas antigas (ex.: usuário
+  // trocou de página antes da anterior terminar) são descartadas em vez de
+  // sobrescrever o estado com dados desatualizados.
+  const requestSeqRef = useRef(0)
+
   // Debounce da busca.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300)
@@ -115,6 +120,7 @@ export function useEntityList<
   }, [query])
 
   const load = useCallback(async () => {
+    const requestSeq = ++requestSeqRef.current
     setLoading(true)
     setError(null)
     try {
@@ -130,12 +136,17 @@ export function useEntityList<
             size: pageSize,
           })
         : await currentApi.fetchAll({ status, page, size: pageSize })
+      // Chegou depois de uma requisição mais nova: descarta.
+      if (requestSeq !== requestSeqRef.current) return
       setData(result)
     } catch (err) {
+      if (requestSeq !== requestSeqRef.current) return
       setError(toApiError(err).message)
       setData(null)
     } finally {
-      setLoading(false)
+      if (requestSeq === requestSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [debouncedQuery, statusFilter, page, pageSize, minQueryLength])
 
