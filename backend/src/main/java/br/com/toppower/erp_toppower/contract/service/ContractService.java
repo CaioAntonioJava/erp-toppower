@@ -29,14 +29,20 @@ import br.com.toppower.erp_toppower.receivable.repository.ReceivableRepository;
 import br.com.toppower.erp_toppower.receivable.service.ReceivableService;
 import br.com.toppower.erp_toppower.servicetemplate.entity.ServiceTemplate;
 import br.com.toppower.erp_toppower.servicetemplate.repository.ServiceTemplateRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Regras de negócio do ciclo de vida de um contrato.
@@ -67,6 +73,15 @@ public class ContractService {
 
     private static final int MIN_SEARCH_QUERY_LENGTH = 2;
 
+    /**
+     * Máximo de tentativas de criação do contrato. Dois usuários emitindo
+     * contratos simultaneamente podem calcular a mesma sequência; a segunda
+     * inserção viola a unique de código ({@code uk_contract_org_code}) no
+     * momento do commit — cada tentativa roda em transação própria e a
+     * sequência é regenerada antes da próxima.
+     */
+    private static final int CODE_GENERATION_MAX_ATTEMPTS = 3;
+
     private final ContractRepository repository;
     private final ContractClauseRepository clauseRepository;
     private final OrganizationRepository organizationRepository;
@@ -76,6 +91,7 @@ public class ContractService {
     private final ReceivableService receivableService;
     private final ReceivableRepository receivableRepository;
     private final ContractFinancesService contractFinancesService;
+    private final TransactionTemplate transactionTemplate;
 
     public ContractService(ContractRepository repository,
                            ContractClauseRepository clauseRepository,
@@ -85,7 +101,8 @@ public class ContractService {
                            ServiceTemplateRepository serviceTemplateRepository,
                            ReceivableService receivableService,
                            ReceivableRepository receivableRepository,
-                           ContractFinancesService contractFinancesService) {
+                           ContractFinancesService contractFinancesService,
+                           TransactionTemplate transactionTemplate) {
         this.repository = repository;
         this.clauseRepository = clauseRepository;
         this.organizationRepository = organizationRepository;
@@ -95,16 +112,36 @@ public class ContractService {
         this.receivableService = receivableService;
         this.receivableRepository = receivableRepository;
         this.contractFinancesService = contractFinancesService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     // ---------------------------------------------------------------------
     // Create
     // ---------------------------------------------------------------------
 
-    @Transactional
+    /**
+     * Cria um contrato. Cada tentativa (contrato + cláusulas + controle
+     * financeiro) roda em transação própria ({@link TransactionTemplate})
+     * para permitir regenerar a sequência do código quando dois usuários
+     * emitem contratos simultaneamente e a unique de código rejeita a
+     * segunda inserção no commit ({@code DataIntegrityViolationException}).
+     */
     public ContractResponse create(ContractCreateRequest request) {
         validateClientReference(request.customerId(), request.companyId(), true);
 
+        DataIntegrityViolationException lastFailure = null;
+        for (int attempt = 1; attempt <= CODE_GENERATION_MAX_ATTEMPTS; attempt++) {
+            try {
+                return transactionTemplate.execute(tx -> createOnce(request));
+            } catch (DataIntegrityViolationException e) {
+                lastFailure = e;
+            }
+        }
+        throw lastFailure;
+    }
+
+    /** Executa uma tentativa atômica de criação do contrato. */
+    private ContractResponse createOnce(ContractCreateRequest request) {
         Contract contract = ContractMapper.toEntity(request);
         applyNextCode(contract);
         applyDefaults(contract, request);
@@ -133,8 +170,7 @@ public class ContractService {
                                                   Integer year, String clientType,
                                                   Pageable pageable) {
         Page<Contract> page = repository.listAll(status, from, to, year, clientType, pageable);
-        Page<ContractResponse> mapped = page.map(this::toResponseWithClient);
-        return PagedResponse.from(mapped);
+        return PagedResponse.from(mapPageWithClients(page));
     }
 
     @Transactional(readOnly = true)
@@ -164,10 +200,9 @@ public class ContractService {
             throw new IllegalArgumentException(
                     "O termo de busca deve ter ao menos " + MIN_SEARCH_QUERY_LENGTH + " caracteres");
         }
-        Page<ContractResponse> mapped = repository
-                .searchByQuery(status, trimmed, from, to, year, clientType, pageable)
-                .map(this::toResponseWithClient);
-        return PagedResponse.from(mapped);
+        Page<Contract> page = repository
+                .searchByQuery(status, trimmed, from, to, year, clientType, pageable);
+        return PagedResponse.from(mapPageWithClients(page));
     }
 
     // ---------------------------------------------------------------------
@@ -189,11 +224,14 @@ public class ContractService {
 
         // Computa o cliente efetivo após o PATCH: se o request trouxe um
         // valor (inclusive null), usa o novo; senão mantém o existente.
+        // Revalida a existência no banco: um customerId inválido no PATCH
+        // não deve propagar um retrato com cliente vazio para o controle
+        // financeiro (mesma regra do create).
         Long effectiveCustomer = (request.customerId() != null)
                 ? request.customerId() : contract.getCustomerId();
         Long effectiveCompany = (request.companyId() != null)
                 ? request.companyId() : contract.getCompanyId();
-        validateClientReference(effectiveCustomer, effectiveCompany, false);
+        validateClientReference(effectiveCustomer, effectiveCompany, true);
 
         ContractMapper.applyUpdate(contract, request);
         Contract saved = repository.save(contract);
@@ -469,6 +507,81 @@ public class ContractService {
         List<ContractClause> clauses = clauseRepository
                 .findByContractIdOrderByClauseNumberAsc(contract.getId());
         return ContractMapper.toResponse(contract, client.name(), client.code(), clauses);
+    }
+
+    /**
+     * Mapeia uma página inteira de contratos para response carregando
+     * clientes e cláusulas em lote — no máximo três consultas extras,
+     * independentemente do tamanho da página (evita o N+1 da listagem,
+     * que antes fazia 2 consultas por linha).
+     */
+    private Page<ContractResponse> mapPageWithClients(Page<Contract> page) {
+        Map<Long, ClientResolved> clientsByContract = resolveClients(page.getContent());
+        Map<Long, List<ContractClause>> clausesByContract = loadClauses(page.getContent());
+        return page.map(contract -> {
+            ClientResolved client = clientsByContract
+                    .getOrDefault(contract.getId(), ClientResolved.EMPTY);
+            return ContractMapper.toResponse(contract, client.name(), client.code(),
+                    clausesByContract.getOrDefault(contract.getId(), List.of()));
+        });
+    }
+
+    /**
+     * Resolve nome/código de exibição do cliente para uma página de
+     * contratos em até duas consultas (lote dos PFs e lote das PJs).
+     * Contratos cujo cliente não existe mais resolvem vazio, com a
+     * mesma semântica de {@link #resolveClient(Contract)}.
+     */
+    private Map<Long, ClientResolved> resolveClients(List<Contract> contracts) {
+        Map<Long, ClientResolved> resolved = new HashMap<>();
+
+        List<Long> customerIds = contracts.stream()
+                .map(Contract::getCustomerId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!customerIds.isEmpty()) {
+            Map<Long, Customer> customers = customerRepository.findAllById(customerIds).stream()
+                    .collect(Collectors.toMap(Customer::getId, c -> c));
+            contracts.stream()
+                    .filter(c -> c.getCustomerId() != null && customers.containsKey(c.getCustomerId()))
+                    .forEach(c -> {
+                        Customer customer = customers.get(c.getCustomerId());
+                        resolved.put(c.getId(),
+                                new ClientResolved(customer.getName(), customer.getCode()));
+                    });
+        }
+
+        List<Long> companyIds = contracts.stream()
+                .map(Contract::getCompanyId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!companyIds.isEmpty()) {
+            Map<Long, Company> companies = companyRepository.findAllById(companyIds).stream()
+                    .collect(Collectors.toMap(Company::getId, c -> c));
+            contracts.stream()
+                    .filter(c -> c.getCompanyId() != null && companies.containsKey(c.getCompanyId()))
+                    .forEach(c -> {
+                        Company company = companies.get(c.getCompanyId());
+                        String name = (company.getTradeName() != null && !company.getTradeName().isBlank())
+                                ? company.getTradeName() : company.getLegalName();
+                        resolved.put(c.getId(), new ClientResolved(name, company.getCode()));
+                    });
+        }
+
+        return resolved;
+    }
+
+    /**
+     * Carrega as cláusulas de todos os contratos da página em uma única
+     * consulta, agrupadas por contrato.
+     */
+    private Map<Long, List<ContractClause>> loadClauses(List<Contract> contracts) {
+        if (contracts.isEmpty()) return Map.of();
+        List<Long> contractIds = contracts.stream().map(Contract::getId).toList();
+        return clauseRepository.findByContractIdInOrderByClauseNumberAsc(contractIds).stream()
+                .collect(Collectors.groupingBy(ContractClause::getContractId));
     }
 
     // ---------------------------------------------------------------------
