@@ -21,6 +21,20 @@ export function formatCurrency(value: number | null | undefined): string {
 }
 
 /**
+ * Interpreta um valor de data preservando o dia informado.
+ *
+ * Strings no formato só-data (`yyyy-MM-dd`) são parseadas pelo JS como UTC
+ * meia-noite; em fusos negativos (ex.: UTC-3) isso desloca a exibição para o
+ * dia anterior. Aqui elas são convertidas no fuso local (`T00:00:00`).
+ * Datas/horas completas (com ou sem `Z`) seguem o parse nativo.
+ */
+function toDate(value: string | Date): Date {
+  if (value instanceof Date) return value
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T00:00:00`)
+  return new Date(value)
+}
+
+/**
  * Formata uma data ISO (ou Date) no padrão brasileiro dd/mm/aaaa.
  * Retorna string vazia para valores nulos/inválidos.
  */
@@ -28,7 +42,7 @@ export function formatDate(
   value: string | Date | null | undefined,
 ): string {
   if (value == null || value === '') return ''
-  const d = value instanceof Date ? value : new Date(value)
+  const d = toDate(value)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
@@ -45,7 +59,7 @@ export function formatDateTime(
   value: string | Date | null | undefined,
 ): string {
   if (value == null || value === '') return ''
-  const d = value instanceof Date ? value : new Date(value)
+  const d = toDate(value)
   if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleString('pt-BR', {
     day: '2-digit',

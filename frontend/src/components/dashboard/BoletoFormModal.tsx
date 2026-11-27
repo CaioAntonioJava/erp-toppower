@@ -6,6 +6,7 @@ import { Spinner } from '../ui/Spinner'
 import { Alert } from '../ui/Alert'
 import { parseNumber } from '../../lib/money'
 import { formatCurrency, formatDate } from '../../lib/format'
+import { addDaysToIso } from '../../lib/date'
 import { searchSuppliers } from '../../api/supplier.api'
 import type { SupplierResponse } from '../../types/supplier'
 import type { BoletoResponse, BoletoUpdateRequest } from '../../types/boleto'
@@ -74,9 +75,8 @@ function ParcelasPreview({ form }: { form: FormState }): React.ReactNode {
       valor = baseShare
       acumulado += baseShare
     }
-    const venc = new Date(baseDate)
-    venc.setDate(venc.getDate() + dias)
-    return { num: i + 1, valor, venc: venc.toISOString().slice(0, 10) }
+    const venc = addDaysToIso(baseDate, dias)
+    return { num: i + 1, valor, venc }
   })
 
   return (
