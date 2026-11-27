@@ -1,44 +1,78 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { NotebookPen, Plus, Search } from 'lucide-react'
+import { NotebookPen, Plus, Search, X } from 'lucide-react'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
+import { Select } from '../components/ui/Select'
 import { Spinner } from '../components/ui/Spinner'
 import { listContractFinancesControls } from '../api/contractFinance.api'
 import { toApiError } from '../lib/errors'
 import { formatCurrency, formatDate } from '../lib/format'
-import type { ContractFinanceControlResponse, ContractFinanceControlsPage } from '../types/contractFinance'
+import type {
+  ContractFinanceControlFilters,
+  ContractFinanceControlResponse,
+  ContractFinanceControlsPage,
+} from '../types/contractFinance'
 
 /** Tamanho da página da tabela de controles. */
 const PAGE_SIZE = 20
 
+const CLIENT_TYPE_OPTIONS = [
+  { value: 'ALL', label: 'PF e PJ' },
+  { value: 'CUSTOMER', label: 'Pessoa Física (PF)' },
+  { value: 'COMPANY', label: 'Pessoa Jurídica (PJ)' },
+]
+
 /**
  * Página do Financeiro de Contratos: lista os controles por contrato
  * (código, cliente, data, valor) com os totais agregados de recebido,
- * gasto e resultado. Cada linha abre o detalhe do controle, onde são
- * lançados os gastos/recebimentos.
+ * gasto e resultado, e filtros combináveis (busca, período de vigência,
+ * ano e tipo de cliente). Cada linha abre o detalhe do controle, onde
+ * são lançados os gastos/recebimentos.
  */
 export function ContractFinancesListPage() {
   const navigate = useNavigate()
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [yearInput, setYearInput] = useState('')
+  const [clientTypeFilter, setClientTypeFilter] = useState<'ALL' | 'CUSTOMER' | 'COMPANY'>('ALL')
   const [page, setPage] = useState(0)
   const [data, setData] = useState<ContractFinanceControlsPage | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  /** Ano efetivo do filtro (só quando informado e plausível). */
+  const year = (() => {
+    const n = Number(yearInput)
+    return yearInput.trim() && Number.isFinite(n) && n >= 1990 && n <= 2200 ? n : undefined
+  })()
+
+  /** Parâmetros compartilhados da listagem ('ALL' → undefined; '' → undefined). */
+  const filters = useMemo<ContractFinanceControlFilters>(
+    () => ({
+      query: query.trim() ? query.trim() : undefined,
+      from: from || undefined,
+      to: to || undefined,
+      year,
+      clientType: clientTypeFilter === 'ALL' ? undefined : clientTypeFilter,
+    }),
+    [query, from, to, year, clientTypeFilter],
+  )
+
   const reload = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setData(await listContractFinancesControls({ query, page, size: PAGE_SIZE }))
+      setData(await listContractFinancesControls({ ...filters, page, size: PAGE_SIZE }))
     } catch (err) {
       setError(toApiError(err).message)
     } finally {
       setLoading(false)
     }
-  }, [query, page])
+  }, [filters, page])
 
   useEffect(() => {
     void reload()
@@ -52,6 +86,20 @@ export function ContractFinancesListPage() {
     }, 300)
     return () => clearTimeout(timer)
   }, [queryInput])
+
+  /** Reseta a página ao alterar um filtro avançado (período/ano/cliente). */
+  useEffect(() => {
+    setPage(0)
+  }, [from, to, year, clientTypeFilter])
+
+  const hasAdvancedFilters = Boolean(from || to || year || clientTypeFilter !== 'ALL')
+
+  function clearAdvancedFilters() {
+    setFrom('')
+    setTo('')
+    setYearInput('')
+    setClientTypeFilter('ALL')
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -72,14 +120,61 @@ export function ContractFinancesListPage() {
       </div>
 
       <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <Input
-          label="Buscar"
-          value={queryInput}
-          onChange={(e) => setQueryInput(e.target.value)}
-          placeholder="Código do contrato (CL-001-2026) ou cliente…"
-          leftAdornment={<Search className="h-4 w-4" />}
-          aria-label="Buscar contrato ou cliente"
-        />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[220px] flex-1">
+            <Input
+              label="Buscar"
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+              placeholder="Código do contrato (CL-001-2026) ou cliente…"
+              leftAdornment={<Search className="h-4 w-4" />}
+              aria-label="Buscar contrato ou cliente"
+            />
+          </div>
+          <Input
+            label="Vigência de"
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            max={to || undefined}
+            aria-label="Data inicial do período de vigência"
+          />
+          <Input
+            label="Até"
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            min={from || undefined}
+            aria-label="Data final do período de vigência"
+          />
+          <div className="w-[120px]">
+            <Input
+              label="Ano"
+              type="number"
+              min={1990}
+              max={2200}
+              value={yearInput}
+              onChange={(e) => setYearInput(e.target.value)}
+              placeholder="2026"
+              aria-label="Filtrar por ano da vigência"
+            />
+          </div>
+          <div className="min-w-[170px]">
+            <Select
+              label="Tipo de cliente"
+              options={CLIENT_TYPE_OPTIONS}
+              value={clientTypeFilter}
+              onChange={(e) => setClientTypeFilter(e.target.value as 'ALL' | 'CUSTOMER' | 'COMPANY')}
+              aria-label="Filtrar por tipo de cliente"
+            />
+          </div>
+          {hasAdvancedFilters ? (
+            <Button variant="ghost" onClick={clearAdvancedFilters} aria-label="Limpar filtros avançados">
+              <X className="h-4 w-4" />
+              Limpar filtros
+            </Button>
+          ) : null}
+        </div>
       </section>
 
       {error ? <Alert variant="error">{error}</Alert> : null}

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Plus, TrendingUp, Wallet } from 'lucide-react'
+import { Plus, TrendingUp, Wallet, X } from 'lucide-react'
 import { Alert } from '../components/ui/Alert'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { Input } from '../components/ui/Input'
+import { Select } from '../components/ui/Select'
 import { Spinner } from '../components/ui/Spinner'
 import { BackButton } from '../components/ui/BackButton'
 import {
@@ -18,6 +20,7 @@ import { toApiError } from '../lib/errors'
 import { formatCurrency, formatDate } from '../lib/format'
 import {
   CONTRACT_FINANCE_STATUS_LABELS,
+  CONTRACT_FINANCE_TYPES,
   CONTRACT_FINANCE_TYPE_LABELS,
   contractFinanceTypeBadgeTone,
 } from '../types/contractFinance'
@@ -25,10 +28,23 @@ import type {
   ContractFinanceControlResponse,
   ContractFinanceEntriesPage,
   ContractFinanceEntryResponse,
+  ContractFinanceEntryStatus,
+  ContractFinanceEntryType,
   ContractFinancesSummaryResponse,
 } from '../types/contractFinance'
 
 const PAGE_SIZE = 20
+
+const ENTRY_TYPE_OPTIONS = [
+  { value: 'ALL', label: 'Todas as naturezas' },
+  ...CONTRACT_FINANCE_TYPES.map((value) => ({ value, label: CONTRACT_FINANCE_TYPE_LABELS[value] })),
+]
+
+const ENTRY_STATUS_OPTIONS = [
+  { value: 'ALL', label: 'Ativos e inativos' },
+  { value: 'ATIVO', label: 'Ativos' },
+  { value: 'INATIVO', label: 'Inativos' },
+]
 
 /** Card de resumo do contrato (retrato + totais). */
 function SummaryCard({
@@ -83,9 +99,41 @@ export function ContractFinancesControlDetailPage() {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Filtros dos lançamentos (período, natureza e status — combináveis).
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [typeFilter, setTypeFilter] = useState<'ALL' | ContractFinanceEntryType>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | ContractFinanceEntryStatus>('ALL')
+
   // Lançamento aguardando confirmação de ativar/inativar.
   const [toggleTarget, setToggleTarget] = useState<{ entry: ContractFinanceEntryResponse; activate: boolean } | null>(null)
   const [toggling, setToggling] = useState(false)
+
+  /**
+   * Totais (cards e breakdown) acompanham período e natureza; os cartões
+   * sempre consideram apenas lançamentos ATIVO (regra do controle).
+   */
+  const summaryFilters = useMemo(
+    () => ({
+      controlId,
+      type: typeFilter === 'ALL' ? undefined : typeFilter,
+      from: from || undefined,
+      to: to || undefined,
+    }),
+    [controlId, typeFilter, from, to],
+  )
+
+  const entryFilters = useMemo(
+    () => ({
+      controlId,
+      type: typeFilter === 'ALL' ? undefined : typeFilter,
+      status: statusFilter === 'ALL' ? undefined : statusFilter,
+      from: from || undefined,
+      to: to || undefined,
+    }),
+    [controlId, typeFilter, statusFilter, from, to],
+  )
 
   const reload = useCallback(async () => {
     if (!Number.isFinite(controlId)) return
@@ -94,8 +142,8 @@ export function ContractFinancesControlDetailPage() {
     try {
       const [controlData, summaryData, entriesData] = await Promise.all([
         getContractFinancesControl(controlId),
-        getContractFinanceSummary({ controlId }),
-        listContractFinanceEntries({ controlId, page, size: PAGE_SIZE }),
+        getContractFinanceSummary(summaryFilters),
+        listContractFinanceEntries({ ...entryFilters, page, size: PAGE_SIZE }),
       ])
       setControl(controlData)
       setSummary(summaryData)
@@ -105,11 +153,27 @@ export function ContractFinancesControlDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [controlId, page])
+  }, [controlId, page, summaryFilters, entryFilters])
 
   useEffect(() => {
     void reload()
   }, [reload])
+
+  // Reseta a página ao alterar um filtro dos lançamentos.
+  useEffect(() => {
+    setPage(0)
+  }, [from, to, typeFilter, statusFilter])
+
+  const hasEntryFilters = Boolean(
+    from || to || typeFilter !== 'ALL' || statusFilter !== 'ALL',
+  )
+
+  function clearEntryFilters() {
+    setFrom('')
+    setTo('')
+    setTypeFilter('ALL')
+    setStatusFilter('ALL')
+  }
 
   async function handleToggleConfirm() {
     if (!toggleTarget) return
@@ -214,6 +278,50 @@ export function ContractFinancesControlDetailPage() {
               <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Lançamentos ({summary?.entriesCount ?? 0} ativo(s))
               </h2>
+            </div>
+            <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <div className="flex flex-wrap items-end gap-3">
+                <Input
+                  label="De"
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  max={to || undefined}
+                  aria-label="Data inicial dos lançamentos"
+                />
+                <Input
+                  label="Até"
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  min={from || undefined}
+                  aria-label="Data final dos lançamentos"
+                />
+                <div className="min-w-[180px]">
+                  <Select
+                    label="Natureza"
+                    options={ENTRY_TYPE_OPTIONS}
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value as 'ALL' | ContractFinanceEntryType)}
+                    aria-label="Filtrar lançamentos por natureza"
+                  />
+                </div>
+                <div className="min-w-[170px]">
+                  <Select
+                    label="Status"
+                    options={ENTRY_STATUS_OPTIONS}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | ContractFinanceEntryStatus)}
+                    aria-label="Filtrar lançamentos por status"
+                  />
+                </div>
+                {hasEntryFilters ? (
+                  <Button variant="ghost" onClick={clearEntryFilters} aria-label="Limpar filtros dos lançamentos">
+                    <X className="h-4 w-4" />
+                    Limpar filtros
+                  </Button>
+                ) : null}
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">

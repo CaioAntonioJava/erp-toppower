@@ -5,6 +5,7 @@
  */
 import api from './client'
 import type {
+  ContractFinanceControlFilters,
   ContractFinanceControlsPage,
   ContractFinanceControlResponse,
   ContractFinanceEntriesPage,
@@ -19,15 +20,17 @@ import type {
 
 const BASE = '/api/v1/contract-finances'
 
-/** GET /contract-finances/controls — controles por contrato com totais. */
-export async function listContractFinancesControls(params: {
-  query?: string
-  page?: number
-  size?: number
-}): Promise<ContractFinanceControlsPage> {
+/** GET /contract-finances/controls — controles por contrato com totais e filtros combináveis. */
+export async function listContractFinancesControls(
+  params: ContractFinanceControlFilters = {},
+): Promise<ContractFinanceControlsPage> {
   const { data } = await api.get<ContractFinanceControlsPage>(`${BASE}/controls`, {
     params: {
       query: params.query,
+      from: params.from,
+      to: params.to,
+      year: params.year,
+      clientType: params.clientType,
       page: params.page ?? 0,
       size: params.size ?? 20,
     },

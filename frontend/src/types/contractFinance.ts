@@ -128,6 +128,21 @@ export interface ContractFinanceEntryFilters {
 export type ContractFinanceControlsPage = PagedResponse<ContractFinanceControlResponse>
 export type ContractFinanceEntriesPage = PagedResponse<ContractFinanceEntryResponse>
 
+/** Filtros combináveis da listagem de controles. Todos opcionais. */
+export interface ContractFinanceControlFilters {
+  query?: string
+  /** Início do intervalo de vigência (yyyy-MM-dd, inclusive). */
+  from?: string
+  /** Fim do intervalo de vigência (yyyy-MM-dd, inclusive). */
+  to?: string
+  /** Ano da data de vigência. */
+  year?: number
+  /** Tipo de cliente (CUSTOMER = PF, COMPANY = PJ). */
+  clientType?: ContractClientType
+  page?: number
+  size?: number
+}
+
 /** Rótulos em português das naturezas do lançamento. */
 export const CONTRACT_FINANCE_TYPE_LABELS: Record<ContractFinanceEntryType, string> = {
   RECEBIDO: 'Recebido',

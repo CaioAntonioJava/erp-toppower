@@ -110,8 +110,9 @@ describe('ContractFinancesListPage', () => {
       </MemoryRouter>,
     )
     await screen.findByText('CT-009-2026')
+    // Sem filtros: query vazia vai como undefined, junto dos opcionais vazios.
     expect(listContractFinancesControls).toHaveBeenCalledWith(
-      expect.objectContaining({ query: '', page: 0 }),
+      expect.objectContaining({ query: undefined, page: 0, from: undefined, to: undefined, year: undefined, clientType: undefined }),
     )
 
     fireEvent.change(screen.getByLabelText('Buscar contrato ou cliente'), {
@@ -121,6 +122,54 @@ describe('ContractFinancesListPage', () => {
     await waitFor(() => {
       expect(listContractFinancesControls).toHaveBeenLastCalledWith(
         expect.objectContaining({ query: 'CT-009', page: 0 }),
+      )
+    })
+  })
+
+  it('envia os filtros avançados (período, ano e tipo de cliente) para a API', async () => {
+    const page: ContractFinanceControlsPage = {
+      content: [control({})],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    }
+    vi.mocked(listContractFinancesControls).mockResolvedValue(page)
+
+    render(
+      <MemoryRouter>
+        <ContractFinancesListPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('CL-001-2026')
+    expect(listContractFinancesControls).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from: undefined, to: undefined, year: undefined, clientType: undefined }),
+    )
+
+    fireEvent.change(screen.getByLabelText('Data inicial do período de vigência'), {
+      target: { value: '2026-01-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Data final do período de vigência'), {
+      target: { value: '2026-12-31' },
+    })
+    fireEvent.change(screen.getByLabelText('Filtrar por ano da vigência'), {
+      target: { value: '2026' },
+    })
+    fireEvent.change(screen.getByLabelText('Filtrar por tipo de cliente'), {
+      target: { value: 'COMPANY' },
+    })
+
+    await waitFor(() => {
+      expect(listContractFinancesControls).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          from: '2026-01-01',
+          to: '2026-12-31',
+          year: 2026,
+          clientType: 'COMPANY',
+          page: 0,
+        }),
       )
     })
   })

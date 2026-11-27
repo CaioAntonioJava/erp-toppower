@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Check,
@@ -40,6 +40,12 @@ const STATUS_OPTIONS = [
   { value: 'INATIVO', label: 'Inativos' },
 ]
 
+const CLIENT_TYPE_OPTIONS = [
+  { value: 'ALL', label: 'PF e PJ' },
+  { value: 'CUSTOMER', label: 'Pessoa Física (PF)' },
+  { value: 'COMPANY', label: 'Pessoa Jurídica (PJ)' },
+]
+
 function formatValidityDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(`${iso}T00:00:00`)
@@ -54,14 +60,56 @@ export function ContractsListPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ROLE_ADMIN'
 
+  // Filtros avançados de listagem (período de vigência, ano e cliente),
+  // combinados com os filtros do useEntityList (busca + status).
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [yearInput, setYearInput] = useState('')
+  const [clientTypeFilter, setClientTypeFilter] = useState<
+    'ALL' | 'CUSTOMER' | 'COMPANY'
+  >('ALL')
+
+  const yearFilter = (() => {
+    const n = Number(yearInput)
+    return yearInput.trim() && Number.isFinite(n) && n >= 1990 && n <= 2200 ? n : undefined
+  })()
+
+  const advancedFilters = useMemo(
+    () => ({
+      from: from || undefined,
+      to: to || undefined,
+      year: yearFilter,
+      clientType: clientTypeFilter === 'ALL' ? undefined : clientTypeFilter,
+    }),
+    [from, to, yearFilter, clientTypeFilter],
+  )
+
+  // Encapsulamento do useEntityList: busca/lista do hook + filtros avançados.
   const list = useEntityList<ContractResponse, ContractStatus>({
     api: {
-      fetchAll: listContracts,
-      search: searchContracts,
+      fetchAll: (params) => listContracts({ ...params, ...advancedFilters }),
+      search: (params) => searchContracts({ ...params, ...advancedFilters }),
       inactivate: inactivateContract,
       activate: activateContract,
     },
   })
+
+  // Recarrega a lista quando os filtros avançados mudam (voltando à pág. 1).
+  // A primeira execução do efeito é o mount, quando o useEntityList já busca —
+  // pular evita um GET duplicado (e a corrida entre as duas respostas).
+  const isFirstFilterRun = useRef(true)
+  useEffect(() => {
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false
+      return
+    }
+    if (list.page === 0) {
+      void list.reload()
+    } else {
+      list.setPage(0)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dispara só quando os filtros mudam
+  }, [advancedFilters])
 
   // Finalização / reabertura de contrato direto da listagem.
   const [completeTarget, setCompleteTarget] =
@@ -151,6 +199,58 @@ export function ContractsListPage() {
             }
             aria-label="Filtrar por status"
           />
+        </div>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <Input
+            label="Vigência de"
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            max={to || undefined}
+            aria-label="Data inicial do período de vigência"
+          />
+          <Input
+            label="Até"
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            min={from || undefined}
+            aria-label="Data final do período de vigência"
+          />
+          <div className="w-[120px]">
+            <Input
+              label="Ano"
+              type="number"
+              min={1990}
+              max={2200}
+              value={yearInput}
+              onChange={(e) => setYearInput(e.target.value)}
+              placeholder="2026"
+              aria-label="Filtrar por ano da vigência"
+            />
+          </div>
+          <div className="min-w-[170px]">
+            <Select
+              label="Tipo de cliente"
+              options={CLIENT_TYPE_OPTIONS}
+              value={clientTypeFilter}
+              onChange={(e) =>
+                setClientTypeFilter(e.target.value as 'ALL' | 'CUSTOMER' | 'COMPANY')
+              }
+              aria-label="Filtrar por tipo de cliente"
+            />
+          </div>
+          {from || to || yearInput || clientTypeFilter !== 'ALL' ? (
+            <Button variant="ghost" aria-label="Limpar filtros avançados" onClick={() => {
+              setFrom('')
+              setTo('')
+              setYearInput('')
+              setClientTypeFilter('ALL')
+            }}>
+              <X className="h-4 w-4" />
+              Limpar filtros
+            </Button>
+          ) : null}
         </div>
       </div>
 

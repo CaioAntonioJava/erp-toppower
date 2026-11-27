@@ -132,10 +132,18 @@ export interface ContractNextCodeResponse {
   defaultDescription: string | null
 }
 
-/** Filtros suportados na listagem/busca de contratos. */
+/** Filtros combináveis da listagem/busca de contratos. Todos opcionais. */
 export interface ContractFilters {
   query?: string
   status?: ContractStatus | 'ALL'
+  /** Início do intervalo de vigência (yyyy-MM-dd, inclusive). */
+  from?: string
+  /** Fim do intervalo de vigência (yyyy-MM-dd, inclusive). */
+  to?: string
+  /** Ano da data de vigência. */
+  year?: number
+  /** Tipo de cliente (CUSTOMER = PF, COMPANY = PJ). */
+  clientType?: ContractClientType
   page?: number
   size?: number
 }
