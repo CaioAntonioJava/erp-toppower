@@ -5,6 +5,7 @@ import br.com.toppower.erp_toppower.contract.dto.ContractCreateRequest;
 import br.com.toppower.erp_toppower.contract.dto.ContractResponse;
 import br.com.toppower.erp_toppower.contract.dto.ContractUpdateRequest;
 import br.com.toppower.erp_toppower.contract.dto.NextContractCodeResponse;
+import br.com.toppower.erp_toppower.contract.enums.ContractClientType;
 import br.com.toppower.erp_toppower.contract.enums.ContractStatus;
 import br.com.toppower.erp_toppower.contract.service.ContractPdfService;
 import br.com.toppower.erp_toppower.contract.service.ContractService;
@@ -111,10 +112,11 @@ public class ContractController {
             @RequestParam(value = "year", required = false) Integer year,
             @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
                     schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
-            @RequestParam(value = "clientType", required = false) String clientType,
+            @RequestParam(value = "clientType", required = false) ContractClientType clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "validityDate", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(contractService.getAll(status, from, to, year, clientType, pageable));
+        return ResponseEntity.ok(contractService.getAll(status, from, to, year,
+                clientType == null ? null : clientType.name(), pageable));
     }
 
     @GetMapping(value = "/next-code", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -174,10 +176,11 @@ public class ContractController {
             @RequestParam(value = "year", required = false) Integer year,
             @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
                     schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
-            @RequestParam(value = "clientType", required = false) String clientType,
+            @RequestParam(value = "clientType", required = false) ContractClientType clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "validityDate", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(contractService.search(query, status, from, to, year, clientType, pageable));
+        return ResponseEntity.ok(contractService.search(query, status, from, to, year,
+                clientType == null ? null : clientType.name(), pageable));
     }
 
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -1,6 +1,7 @@
 package br.com.toppower.erp_toppower.contractfinances.controller;
 
 import br.com.toppower.erp_toppower.common.dto.PagedResponse;
+import br.com.toppower.erp_toppower.contract.enums.ContractClientType;
 import br.com.toppower.erp_toppower.contractfinances.dto.ContractFinanceControlResponse;
 import br.com.toppower.erp_toppower.contractfinances.dto.ContractFinanceEntryBatchCreateRequest;
 import br.com.toppower.erp_toppower.contractfinances.dto.ContractFinanceEntryCreateRequest;
@@ -91,11 +92,12 @@ public class ContractFinancesController {
             @RequestParam(required = false) Integer year,
             @Parameter(description = "Tipo de cliente: CUSTOMER (PF) ou COMPANY (PJ). Opcional.",
                     schema = @Schema(allowableValues = {"CUSTOMER", "COMPANY"}))
-            @RequestParam(required = false) String clientType,
+            @RequestParam(required = false) ContractClientType clientType,
             @Parameter(hidden = true)
             @PageableDefault(size = 20, sort = "contractDate",
                     direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(service.listControls(query, from, to, year, clientType, pageable));
+        return ResponseEntity.ok(service.listControls(query, from, to, year,
+                clientType == null ? null : clientType.name(), pageable));
     }
 
     @GetMapping(value = "/controls/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
