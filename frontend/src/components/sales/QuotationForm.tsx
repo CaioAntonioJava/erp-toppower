@@ -41,6 +41,7 @@ import {
   PAYMENT_CONDITION_OPTIONS,
   QUOTATION_CLIENT_TYPE_LABELS,
 } from '../../types/quotation'
+import { todayIso } from '../../lib/date'
 
 interface QuotationFormProps {
   /** Proposta existente (modo edição). Quando omitido, é cadastro novo. */
@@ -90,15 +91,6 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
 /** Gera uma chave local única para cada linha do editor. */
 function nextRowKey(): string {
   return `row_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
-}
-
-/** Retorna a data atual no formato ISO `YYYY-MM-DD` aceito por `<input type="date">`. */
-function todayIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
 }
 
 export function QuotationForm({

@@ -44,6 +44,14 @@ import type {
   CashFlowSettingsResponse,
   CashFlowSummaryResponse,
 } from '../types/cashFlow'
+import { formatDate } from '../lib/format'
+import {
+  addDaysToIso,
+  firstOfMonthIso,
+  firstOfPrevMonthIso,
+  lastOfPrevMonthIso,
+  todayIso,
+} from '../lib/date'
 
 /** Tamanho da página da tabela de lançamentos. */
 const PAGE_SIZE = 20
@@ -74,61 +82,6 @@ const GRANULARITY_OPTIONS = [
   { value: 'MONTH', label: 'Mensal' },
   { value: 'YEAR', label: 'Anual' },
 ]
-
-/** Data atual no formato ISO yyyy-MM-dd (fuso local, como no backend). */
-function todayIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
-/** Soma dias a uma data ISO yyyy-MM-dd (negativo = passado). */
-function addDaysIso(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`)
-  d.setDate(d.getDate() + days)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
-/** Primeiro dia do mês atual (yyyy-MM-dd). */
-function firstOfMonthIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${yyyy}-${mm}-01`
-}
-
-/** Primeiro dia do mês anterior (yyyy-MM-dd). */
-function firstOfPrevMonthIso(): string {
-  const d = new Date()
-  d.setDate(1)
-  d.setMonth(d.getMonth() - 1)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${yyyy}-${mm}-01`
-}
-
-/** Último dia do mês anterior (yyyy-MM-dd). */
-function lastOfPrevMonthIso(): string {
-  const d = new Date()
-  d.setDate(0)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
-/** Formata data ISO curta (yyyy-MM-dd) em dd/mm/aaaa com fuso local. */
-function formatDateIso(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -241,10 +194,10 @@ export function CashFlowPage() {
       setFrom(today)
       setTo(today)
     } else if (kind === '7d') {
-      setFrom(addDaysIso(today, -6))
+      setFrom(addDaysToIso(today, -6))
       setTo(today)
     } else if (kind === '30d') {
-      setFrom(addDaysIso(today, -29))
+      setFrom(addDaysToIso(today, -29))
       setTo(today)
     } else if (kind === 'thisMonth') {
       setFrom(firstOfMonthIso())
@@ -301,7 +254,7 @@ export function CashFlowPage() {
         const data = await listCashFlowEntries({ ...filterParams, page: csvPage, size: 200 })
         for (const entry of data.content) {
           rows.push([
-            formatDateIso(entry.date),
+            formatDate(entry.date, '—'),
             CASH_FLOW_ENTRY_TYPE_LABELS[entry.entryType],
             entry.documentLabel,
             counterpartyOf(entry),
@@ -490,7 +443,7 @@ export function CashFlowPage() {
                 value={brl.format(summary.openingBalance)}
                 hint={
                   settings?.updatedAt
-                    ? `Atualizado em ${formatDateIso(settings.updatedAt.slice(0, 10))}`
+                    ? `Atualizado em ${formatDate(settings.updatedAt.slice(0, 10), '—')}`
                     : 'Não configurado'
                 }
                 icon={<Wallet className="h-5 w-5" />}
@@ -628,7 +581,7 @@ export function CashFlowPage() {
                         return (
                           <tr key={`${entry.entryType}-${entry.id}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                             <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {formatDateIso(entry.date)}
+                              {formatDate(entry.date, '—')}
                             </td>
                             <td className="px-4 py-3">
                               <Badge tone={entry.entryType === 'ENTRADA' ? 'success' : 'danger'}>
@@ -744,7 +697,7 @@ export function CashFlowPage() {
           {settings?.updatedBy ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Última atualização por {settings.updatedBy}
-              {settings.updatedAt ? ` em ${formatDateIso(settings.updatedAt.slice(0, 10))}` : ''}.
+              {settings.updatedAt ? ` em ${formatDate(settings.updatedAt.slice(0, 10), '—')}` : ''}.
             </p>
           ) : null}
         </div>

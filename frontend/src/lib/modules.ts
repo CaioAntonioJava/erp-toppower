@@ -48,14 +48,3 @@ export const MODULES: ModuleDef[] = [
 
 /** Seções de módulos, na ordem exibida no formulário de permissões. */
 export const MODULE_SECTIONS: ModuleDef['section'][] = ['Cadastros', 'Comercial', 'Financeiro']
-
-/**
- * Retorna o módulo (Module) responsável por uma rota, comparando pelo
- * prefixo. Usado por ModuleRoute para autorizar acesso. Retorna undefined
- * para rotas não cobertas por módulos (Dashboard, Perfil, rotas admin).
- */
-export function moduleForRoute(pathname: string): Module | undefined {
-  // Ordem importa: rotas com prefixos mais longos primeiro.
-  const sorted = [...MODULES].sort((a, b) => b.to.length - a.to.length)
-  return sorted.find((m) => pathname === m.to || pathname.startsWith(m.to + '/') || pathname.startsWith(m.to))?.key
-}

@@ -28,15 +28,7 @@ import type {
   ContractFinanceEntryType,
 } from '../types/contractFinance'
 import type { ContractResponse } from '../types/contract'
-
-/** Data atual no formato ISO yyyy-MM-dd (fuso local). */
-function todayIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
+import { todayIso } from '../lib/date'
 
 const TYPE_OPTIONS = [
   { value: '', label: 'Selecione a natureza…' },

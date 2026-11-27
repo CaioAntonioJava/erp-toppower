@@ -36,14 +36,16 @@ function toDate(value: string | Date): Date {
 
 /**
  * Formata uma data ISO (ou Date) no padrão brasileiro dd/mm/aaaa.
- * Retorna string vazia para valores nulos/inválidos.
+ * Retorna `placeholder` para valores nulos/inválidos ('' por padrão;
+ * telas que exibem "—" usam o segundo argumento).
  */
 export function formatDate(
   value: string | Date | null | undefined,
+  placeholder: string = '',
 ): string {
-  if (value == null || value === '') return ''
+  if (value == null || value === '') return placeholder
   const d = toDate(value)
-  if (Number.isNaN(d.getTime())) return ''
+  if (Number.isNaN(d.getTime())) return placeholder
   return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
@@ -53,14 +55,16 @@ export function formatDate(
 
 /**
  * Formata uma data ISO (ou Date) com hora (dd/mm/aaaa hh:mm).
- * Retorna string vazia para valores nulos/inválidos.
+ * Retorna `placeholder` para valores nulos/inválidos ('' por padrão;
+ * telas que exibem "—" usam o segundo argumento).
  */
 export function formatDateTime(
   value: string | Date | null | undefined,
+  placeholder: string = '',
 ): string {
-  if (value == null || value === '') return ''
+  if (value == null || value === '') return placeholder
   const d = toDate(value)
-  if (Number.isNaN(d.getTime())) return ''
+  if (Number.isNaN(d.getTime())) return placeholder
   return d.toLocaleString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
