@@ -189,7 +189,13 @@ export function PayableFormPage() {
     const errs: FieldErrors = {}
     if (!description.trim()) errs.description = 'Descrição é obrigatória.'
     const v = parseNumber(valueStr)
-    if (v == null || v <= 0) errs.value = 'Valor deve ser maior que zero.'
+    if (v == null) {
+      errs.value = valueStr.trim()
+        ? 'Valor inválido — informe como 10.000,00 ou 10000.'
+        : 'Valor é obrigatório.'
+    } else if (v <= 0) {
+      errs.value = 'Valor deve ser maior que zero.'
+    }
     if (!issueDate) errs.issueDate = 'Data de emissão é obrigatória.'
     if (!dueDate) errs.dueDate = 'Data de vencimento é obrigatória.'
     if (!supplierId) errs.supplier = 'Selecione um fornecedor.'

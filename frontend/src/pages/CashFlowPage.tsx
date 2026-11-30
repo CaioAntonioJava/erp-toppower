@@ -224,7 +224,7 @@ export function CashFlowPage() {
   async function handleSaveSettings() {
     const value = parseNumber(openingStr)
     if (value == null) {
-      setSettingsError('Informe um valor válido para o saldo inicial.')
+      setSettingsError('Informe um valor válido para o saldo inicial (ex.: 1.500,00).')
       return
     }
     setSavingSettings(true)

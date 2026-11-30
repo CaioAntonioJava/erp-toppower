@@ -131,7 +131,15 @@ export function ContractFinancesEntryFormPage() {
       if (!singleType) errs.type = 'Selecione a natureza do lançamento.'
       if (!entryDate) errs.entryDate = 'Informe a data do lançamento.'
       const parsed = parseNumber(singleAmount)
-      if (parsed == null || parsed <= 0) errs.amount = 'Informe um valor maior que zero.'
+      if (parsed == null) {
+        // parseNumber rejeita a forma ambígua ("10.000" = milhar pt-BR ou
+        // decimal en-US); o erro aqui é de formato, não de valor não positivo.
+        errs.amount = singleAmount.trim()
+          ? 'Valor inválido — informe como 10.000,00 ou 10000.'
+          : 'Informe o valor do lançamento.'
+      } else if (parsed <= 0) {
+        errs.amount = 'Informe um valor maior que zero.'
+      }
       setFieldErrors(errs)
       if (Object.keys(errs).length > 0) return
 
@@ -165,10 +173,14 @@ export function ContractFinancesEntryFormPage() {
         const trimmedDescription = row.description.trim()
         if (!row.amount.trim() && !trimmedDescription) return null
         const parsed = parseNumber(row.amount)
-        if (parsed == null || parsed <= 0) {
+        if (parsed == null) {
           rowErrs[type] = row.amount.trim()
-            ? 'Valor inválido — informe um número maior que zero.'
+            ? 'Valor inválido — informe como 10.000,00 ou 10000.'
             : 'Preencha o valor para lançar esta natureza (ou apague a descrição).'
+          return null
+        }
+        if (parsed <= 0) {
+          rowErrs[type] = 'Informe um valor maior que zero.'
           return null
         }
         return { type, amount: Number(parsed), description: trimmedDescription || undefined }

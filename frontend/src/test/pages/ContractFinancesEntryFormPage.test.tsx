@@ -154,6 +154,44 @@ describe('ContractFinancesEntryFormPage (lançamento em lote)', () => {
     expect(createContractFinanceEntriesBatch).not.toHaveBeenCalled()
   })
 
+  it('exibe erro de formato para valor ambíguo ("10.000") sem chamar a API', async () => {
+    render(
+      <MemoryRouter initialEntries={['/contract-finances/new?contractId=42']}>
+        <ContractFinancesEntryFormPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('CL-001-2026')
+
+    fireEvent.change(screen.getByLabelText('Valor em reais de Combustível'), {
+      target: { value: '10.000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Lançar/ }))
+
+    expect(
+      await screen.findByText('Valor inválido — informe como 10.000,00 ou 10000.'),
+    ).toBeInTheDocument()
+    expect(createContractFinanceEntriesBatch).not.toHaveBeenCalled()
+  })
+
+  it('exibe erro de valor não positivo quando a linha vale zero', async () => {
+    render(
+      <MemoryRouter initialEntries={['/contract-finances/new?contractId=42']}>
+        <ContractFinancesEntryFormPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('CL-001-2026')
+
+    fireEvent.change(screen.getByLabelText('Valor em reais de Combustível'), {
+      target: { value: '0,00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Lançar/ }))
+
+    expect(
+      await screen.findByText('Informe um valor maior que zero.'),
+    ).toBeInTheDocument()
+    expect(createContractFinanceEntriesBatch).not.toHaveBeenCalled()
+  })
+
   it('carrega o lançamento para edição e envia PATCH individual', async () => {
     const entry = {
       id: 900,
@@ -196,5 +234,44 @@ describe('ContractFinancesEntryFormPage (lançamento em lote)', () => {
       900,
       expect.objectContaining({ type: 'PEDAGIO' }),
     )
+  })
+
+  it('exibe erro de formato na edição quando o valor é ambíguo ("10.000")', async () => {
+    const entry = {
+      id: 900,
+      controlId: 10,
+      contractId: 42,
+      contractCode: 'CL-001-2026',
+      clientType: 'CUSTOMER' as const,
+      clientCode: 'CLI000001',
+      clientName: 'JOÃO DA SILVA',
+      type: 'MATERIAL' as const,
+      entryDate: '2026-05-10',
+      amount: 300,
+      description: 'Cabo 50mm',
+      status: 'ATIVO' as const,
+      createdAt: '2026-05-10T10:00:00Z',
+      updatedAt: '2026-05-10T10:00:00Z',
+      createdBy: null,
+      updatedBy: null,
+    }
+    vi.mocked(getContractFinanceEntry).mockResolvedValue(entry)
+
+    render(
+      <MemoryRouter initialEntries={['/contract-finances/entries/900']}>
+        <Routes>
+          <Route path="/contract-finances/entries/:id" element={<ContractFinancesEntryFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const amountInput = await screen.findByLabelText('Valor do lançamento em reais')
+    fireEvent.change(amountInput, { target: { value: '10.000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    expect(
+      await screen.findByText('Valor inválido — informe como 10.000,00 ou 10000.'),
+    ).toBeInTheDocument()
+    expect(updateContractFinanceEntry).not.toHaveBeenCalled()
   })
 })

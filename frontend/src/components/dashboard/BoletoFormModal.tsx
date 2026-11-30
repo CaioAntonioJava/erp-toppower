@@ -214,8 +214,16 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
     const installmentsCount = parseInt(form.installmentsCount, 10) || 1
     const installmentTerms = form.installmentTerms.trim()
 
-    if (valor == null || valor <= 0) {
-      setError('Informe um valor válido maior que zero.')
+    if (valor == null) {
+      setError(
+        form.valor.trim()
+          ? 'Valor inválido — informe como 10.000,00 ou 10000.'
+          : 'Informe o valor do boleto.',
+      )
+      return
+    }
+    if (valor <= 0) {
+      setError('Informe um valor maior que zero.')
       return
     }
     if (!dueDate) {

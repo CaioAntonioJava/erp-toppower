@@ -84,8 +84,16 @@ export function PayablePaymentModal({
   async function handleSubmit() {
     if (!payable || !installmentId) return
     const value = parseNumber(amount)
-    if (value == null || value <= 0) {
-      setError('Valor do pagamento inválido.')
+    if (value == null) {
+      setError(
+        amount.trim()
+          ? 'Valor inválido — informe como 1.500,00 ou 1500.'
+          : 'Informe o valor do pagamento.',
+      )
+      return
+    }
+    if (value <= 0) {
+      setError('Valor do pagamento deve ser maior que zero.')
       return
     }
     if (!paymentDate) {
