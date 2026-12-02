@@ -42,18 +42,9 @@ export const MODULES: ModuleDef[] = [
   { key: 'MODULE_PAYABLES', label: 'Contas a Pagar', section: 'Financeiro', to: '/payables' },
   { key: 'MODULE_PURCHASES_IMPORT', label: 'Importar NF-e', section: 'Financeiro', to: '/purchases/import' },
   { key: 'MODULE_BOLETOS', label: 'Boletos', section: 'Financeiro', to: '/boletos' },
+  { key: 'MODULE_CASH_FLOW', label: 'Fluxo de Caixa', section: 'Financeiro', to: '/cash-flow' },
+  { key: 'MODULE_CONTRACT_FINANCES', label: 'Financeiro de Contratos', section: 'Financeiro', to: '/contract-finances' },
 ]
 
 /** Seções de módulos, na ordem exibida no formulário de permissões. */
 export const MODULE_SECTIONS: ModuleDef['section'][] = ['Cadastros', 'Comercial', 'Financeiro']
-
-/**
- * Retorna o módulo (Module) responsável por uma rota, comparando pelo
- * prefixo. Usado por ModuleRoute para autorizar acesso. Retorna undefined
- * para rotas não cobertas por módulos (Dashboard, Perfil, rotas admin).
- */
-export function moduleForRoute(pathname: string): Module | undefined {
-  // Ordem importa: rotas com prefixos mais longos primeiro.
-  const sorted = [...MODULES].sort((a, b) => b.to.length - a.to.length)
-  return sorted.find((m) => pathname === m.to || pathname.startsWith(m.to + '/') || pathname.startsWith(m.to))?.key
-}

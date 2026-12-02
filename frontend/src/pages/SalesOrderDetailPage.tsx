@@ -29,36 +29,13 @@ import {
   SALES_ORDER_CLIENT_TYPE_LABELS,
 } from '../types/salesOrder'
 import { useAuth } from '../context/AuthContext'
+import { formatDate, formatDateTime } from '../lib/format'
 
 /** Formatador de moeda BRL. */
 const brlFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
-
-function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
 
 function formatDiscount(
   type: string | null | undefined,
@@ -252,7 +229,7 @@ export function SalesOrderDetailPage() {
             <SalesOrderStatusBadge status={salesOrder.status} />
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Emitido em {formatDate(salesOrder.orderDate)}
+            Emitido em {formatDate(salesOrder.orderDate, '—')}
             {salesOrder.quotationNumber != null
               ? ` • Originado da proposta ${salesOrder.quotationNumber}`
               : ''}
@@ -520,7 +497,7 @@ export function SalesOrderDetailPage() {
           createdBy={salesOrder.createdBy}
           createdAt={salesOrder.createdAt}
           updatedBy={salesOrder.updatedBy}
-          updatedAt={formatDateTime(salesOrder.updatedAt)}
+          updatedAt={formatDateTime(salesOrder.updatedAt, '—')}
         />
       ) : null}
 

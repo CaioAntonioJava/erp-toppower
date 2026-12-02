@@ -11,18 +11,10 @@ import type {
 } from '../../types/receivable'
 import { formatBRLValue, parseNumber } from '../../lib/money'
 import { toApiError } from '../../lib/errors'
+import { formatDate } from '../../lib/format'
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(`${iso}T00:00:00`)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-  })
 }
 
 interface ReceivablePaymentModalProps {
@@ -126,7 +118,7 @@ export function ReceivablePaymentModal({
       ? [{ value: '', label: 'Sem parcelas em aberto' }]
       : openInstallments.map((i) => ({
           value: String(i.id),
-          label: `Parcela ${i.installmentNumber} — vence ${formatDate(i.dueDate)} • saldo R$ ${formatBRLValue(i.balance)}`,
+          label: `Parcela ${i.installmentNumber} — vence ${formatDate(i.dueDate, '—')} • saldo R$ ${formatBRLValue(i.balance)}`,
         }))
 
   return (

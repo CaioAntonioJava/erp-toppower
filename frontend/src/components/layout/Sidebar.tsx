@@ -1,6 +1,8 @@
 import { Fragment } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
+  ArrowLeftRight,
+  Barcode,
   Briefcase,
   Building2,
   ClipboardList,
@@ -18,6 +20,7 @@ import {
   FilePenLine,
   Wallet,
   Receipt,
+  NotebookPen,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import type { Module } from '../../types/api'
@@ -79,8 +82,11 @@ const navSections: NavSection[] = [
   {
     title: 'Financeiro',
     items: [
+      { to: '/cash-flow', label: 'Fluxo de Caixa', icon: ArrowLeftRight, module: 'MODULE_CASH_FLOW' },
       { to: '/receivables', label: 'Contas a Receber', icon: Wallet, module: 'MODULE_RECEIVABLES' },
       { to: '/payables', label: 'Contas a Pagar', icon: Receipt, module: 'MODULE_PAYABLES' },
+      { to: '/boletos', label: 'Boletos', icon: Barcode, module: 'MODULE_BOLETOS' },
+      { to: '/contract-finances', label: 'Financeiro de Contratos', icon: NotebookPen, module: 'MODULE_CONTRACT_FINANCES' },
       { to: '/purchases/import', label: 'Importar NF-e', icon: FileUp, module: 'MODULE_PURCHASES_IMPORT' },
     ],
   },

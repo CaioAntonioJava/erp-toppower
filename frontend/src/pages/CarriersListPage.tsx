@@ -25,22 +25,13 @@ import {
 import type { CarrierResponse } from '../types/carrier'
 import type { RegistrationStatus } from '../types/registration'
 import { useEntityList } from '../hooks/useEntityList'
+import { formatDateTime } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos' },
   { value: 'ATIVO', label: 'Ativos' },
   { value: 'INATIVO', label: 'Inativos' },
 ]
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-}
 
 export function CarriersListPage() {
   const navigate = useNavigate()
@@ -228,7 +219,7 @@ export function CarriersListPage() {
                         <RegistrationStatusBadge status={c.status} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                        {formatDate(c.updatedAt)}
+                        {formatDateTime(c.updatedAt)}
                         {c.updatedBy ? (
                           <div className="text-[10px] text-slate-400 dark:text-slate-500">
                             por {c.updatedBy}

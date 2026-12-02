@@ -40,6 +40,7 @@ import type {
 import type { ClientSummaryResponse } from '../types/contract'
 import { formatBRLValue, parseNumber } from '../lib/money'
 import { toApiError } from '../lib/errors'
+import { formatDate } from '../lib/format'
 
 const CLIENT_TYPE_OPTIONS = [
   { value: 'CUSTOMER', label: 'Cliente (PF)' },
@@ -55,15 +56,6 @@ const SOURCE_LABEL: Record<ReceivableSource, string> = {
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(`${iso}T00:00:00`)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-  })
 }
 
 interface FieldErrors {
@@ -571,7 +563,7 @@ export function ReceivableFormPage() {
                           R$ {formatBRLValue(p.amount)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">
-                          {formatDate(p.dueDate)}
+                          {formatDate(p.dueDate, '—')}
                         </td>
                       </tr>
                     ))}
@@ -638,7 +630,7 @@ export function ReceivableFormPage() {
                         R$ {formatBRLValue(inst.balance)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-slate-600 dark:text-slate-300">
-                        {formatDate(inst.dueDate)}
+                        {formatDate(inst.dueDate, '—')}
                       </td>
                       <td className="px-3 py-2">
                         <ReceivableStatusBadge status={inst.status} />
@@ -693,7 +685,7 @@ export function ReceivableFormPage() {
                     {receivable.payments.map((p) => (
                       <tr key={p.id}>
                         <td className="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
-                          {formatDate(p.paymentDate)}
+                          {formatDate(p.paymentDate, '—')}
                         </td>
                         <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                           {p.installmentNumber || '—'}

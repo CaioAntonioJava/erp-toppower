@@ -41,6 +41,21 @@ describe('parseNumber', () => {
   it('parseia valor com centavos no formato US', () => {
     expect(parseNumber('45.90')).toBe(45.9)
   })
+
+  it('rejeita o caso ambíguo de milhar sem vírgula ("1.500")', () => {
+    // Poderia ser 1500 (milhar pt-BR) ou 1,5 (decimal en-US): devolve null
+    // para o formulário acusar erro em vez de inferir silenciosamente.
+    expect(parseNumber('1.500')).toBeNull()
+  })
+
+  it('rejeita milhar em cascata sem vírgula ("1.500.000")', () => {
+    expect(parseNumber('1.500.000')).toBeNull()
+  })
+
+  it('mantém decimais válidos com ponto', () => {
+    expect(parseNumber('1.5')).toBe(1.5)
+    expect(parseNumber('1234.567')).toBe(1234.567)
+  })
 })
 
 describe('formatBRLValue', () => {

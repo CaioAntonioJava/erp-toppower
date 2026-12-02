@@ -19,6 +19,8 @@ import type {
   PayableSupplierPositionReportResponse,
 } from '../types/payableReport'
 import { toApiError } from '../lib/errors'
+import { formatDate } from '../lib/format'
+import { addDaysToIso, firstOfMonthIso, firstOfPrevMonthIso, lastOfPrevMonthIso, todayIso } from '../lib/date'
 
 type ReportTab = 'aging' | 'flow' | 'supplier'
 
@@ -41,64 +43,10 @@ const TAB_OPTIONS: ReadonlyArray<{ value: ReportTab; label: string }> = [
   { value: 'supplier', label: 'Por fornecedor' },
 ]
 
-/** Data atual no formato ISO `YYYY-MM-DD`. */
-function todayIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
-/** Soma dias a uma data ISO (yyyy-MM-dd). diasNegativos = subtrai. */
-function addDaysIso(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`)
-  d.setDate(d.getDate() + days)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
-/** Primeiro dia do mês atual (yyyy-MM-dd). */
-function firstOfMonthIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${yyyy}-${mm}-01`
-}
-
-/** Primeiro dia do mês anterior (yyyy-MM-dd). */
-function firstOfPrevMonthIso(): string {
-  const d = new Date()
-  d.setDate(1)
-  d.setMonth(d.getMonth() - 1)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  return `${yyyy}-${mm}-01`
-}
-
-/** Último dia do mês anterior (yyyy-MM-dd). */
-function lastOfPrevMonthIso(): string {
-  const d = new Date()
-  d.setDate(0) // último dia do mês anterior
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
 const brl = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
 
 export function PayableReportsModal({
   open,
@@ -190,16 +138,16 @@ export function PayableReportsModal({
       setFrom(today)
       setTo(today)
     } else if (kind === '7d') {
-      setFrom(addDaysIso(today, -6))
+      setFrom(addDaysToIso(today, -6))
       setTo(today)
     } else if (kind === '30d') {
-      setFrom(addDaysIso(today, -29))
+      setFrom(addDaysToIso(today, -29))
       setTo(today)
     } else if (kind === '60d') {
-      setFrom(addDaysIso(today, -59))
+      setFrom(addDaysToIso(today, -59))
       setTo(today)
     } else if (kind === '90d') {
-      setFrom(addDaysIso(today, -89))
+      setFrom(addDaysToIso(today, -89))
       setTo(today)
     } else if (kind === 'thisMonth') {
       setFrom(firstOfMonthIso())
@@ -400,7 +348,7 @@ function AgingView({ data }: { data: PayableAgingReportResponse }) {
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <h2 className="text-base font-semibold">Parcelas em aberto por fornecedor</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Referência: {formatDate(data.referenceDate)}
+            Referência: {formatDate(data.referenceDate, '—')}
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -479,7 +427,7 @@ function FlowView({ data }: { data: PayableFlowReportResponse }) {
         <Card title="Nº de pagamentos" value={String(data.paymentCount)} />
         <Card
           title="Período"
-          value={`${formatDate(data.from)} — ${formatDate(data.to)}`}
+          value={`${formatDate(data.from, '—')} — ${formatDate(data.to, '—')}`}
           hint={`Granularidade: ${data.granularity}`}
         />
       </div>
@@ -579,7 +527,7 @@ function SupplierPositionView({ data }: { data: PayableSupplierPositionReportRes
       <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
         <h2 className="text-base font-semibold">Posição por fornecedor</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Referência: {formatDate(data.referenceDate)} • ordenado por total a pagar (desc)
+          Referência: {formatDate(data.referenceDate, '—')} • ordenado por total a pagar (desc)
         </p>
       </div>
       <div className="overflow-x-auto">

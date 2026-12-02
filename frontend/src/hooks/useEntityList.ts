@@ -9,6 +9,11 @@ import type { PagedResponse } from '../types/api'
 import type { RegistrationStatus } from '../types/registration'
 import { toApiError } from '../lib/errors'
 
+/** Array vazio estável: `data?.content ?? []` criava um array novo a cada
+ *  render enquanto os dados não chegavam, invalidando o useMemo de
+ *  `visibleIds` a cada render. `never[]` é atribuível a qualquer `T[]`. */
+const EMPTY: never[] = []
+
 /**
  * Tipo de status da entidade. Por padrão é {@link RegistrationStatus}
  * (ATIVO/INATIVO), mas entidades com ciclo de execução mais rico (ex.:
@@ -103,6 +108,11 @@ export function useEntityList<
     apiRef.current = api
   }, [api])
 
+  // Sequência de requisições: respostas de chamadas antigas (ex.: usuário
+  // trocou de página antes da anterior terminar) são descartadas em vez de
+  // sobrescrever o estado com dados desatualizados.
+  const requestSeqRef = useRef(0)
+
   // Debounce da busca.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300)
@@ -110,6 +120,7 @@ export function useEntityList<
   }, [query])
 
   const load = useCallback(async () => {
+    const requestSeq = ++requestSeqRef.current
     setLoading(true)
     setError(null)
     try {
@@ -125,12 +136,17 @@ export function useEntityList<
             size: pageSize,
           })
         : await currentApi.fetchAll({ status, page, size: pageSize })
+      // Chegou depois de uma requisição mais nova: descarta.
+      if (requestSeq !== requestSeqRef.current) return
       setData(result)
     } catch (err) {
+      if (requestSeq !== requestSeqRef.current) return
       setError(toApiError(err).message)
       setData(null)
     } finally {
-      setLoading(false)
+      if (requestSeq === requestSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [debouncedQuery, statusFilter, page, pageSize, minQueryLength])
 
@@ -239,7 +255,7 @@ export function useEntityList<
     setBulkFeedback(null)
   }
 
-  const items = data?.content ?? []
+  const items = data?.content ?? EMPTY
   const visibleIds = useMemo(
     () => new Set(items.map((c) => c.id)),
     [items],

@@ -1,6 +1,7 @@
 package br.com.toppower.erp_toppower.payable.service;
 
 import br.com.toppower.erp_toppower.boleto.entity.Boleto;
+import br.com.toppower.erp_toppower.boleto.repository.BoletoRepository;
 import br.com.toppower.erp_toppower.common.dto.PagedResponse;
 import br.com.toppower.erp_toppower.payable.dto.PayableCreateRequest;
 import br.com.toppower.erp_toppower.payable.dto.PayableInstallmentRequest;
@@ -38,6 +39,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -55,7 +57,9 @@ import java.util.Optional;
  *       quitada; conta → PAGO quando todas as parcelas quitadas);</li>
  *   <li>Baixa total de uma parcela ou de todas as parcelas abertas;</li>
  *   <li>Geração automática de conta a pagar a partir de um boleto
- *       vinculado a um fornecedor.</li>
+ *       vinculado a um fornecedor; e sincronização do flag pago do
+ *       boleto com o estado da conta (estorno de pagamento ou
+ *       pagamento direto pela conta desmarcam/marcam o boleto junto).</li>
  * </ul>
  */
 @Service
@@ -70,17 +74,20 @@ public class PayableService {
     private final PayablePaymentRepository paymentRepository;
     private final SupplierRepository supplierRepository;
     private final PayablePaymentAttachmentService paymentAttachmentService;
+    private final BoletoRepository boletoRepository;
 
     public PayableService(PayableRepository repository,
                           PayableInstallmentRepository installmentRepository,
                           PayablePaymentRepository paymentRepository,
                           SupplierRepository supplierRepository,
-                          PayablePaymentAttachmentService paymentAttachmentService) {
+                          PayablePaymentAttachmentService paymentAttachmentService,
+                          BoletoRepository boletoRepository) {
         this.repository = repository;
         this.installmentRepository = installmentRepository;
         this.paymentRepository = paymentRepository;
         this.supplierRepository = supplierRepository;
         this.paymentAttachmentService = paymentAttachmentService;
+        this.boletoRepository = boletoRepository;
     }
 
     // ---------------------------------------------------------------------
@@ -460,7 +467,7 @@ public class PayableService {
         }
 
         Payable p = new Payable();
-        p.setDescription("Boleto " + (boleto.getDescription() != null ? boleto.getDescription() : boleto.getId()));
+        p.setDescription(montarDescricaoBoleto(boleto));
         p.setValue(boleto.getValue());
         p.setIssueDate(LocalDate.now());
         p.setDueDate(boleto.getDueDate());
@@ -537,6 +544,37 @@ public class PayableService {
                 .max(LocalDate::compareTo)
                 .orElse(null);
         p.setPaymentDate(latest);
+        syncBoletoState(p);
+    }
+
+    /**
+     * Sincroniza o flag pago do boleto vinculado com o estado
+     * recalculado da conta a pagar: o boleto fica pago somente quando a
+     * conta está PAGO (todas as parcelas quitadas),
+     * {@code paymentDate} = data do pagamento mais recente; com saldo
+     * devedor, o boleto volta para não pago e sem data.
+     *
+     * <p>Chamado após qualquer recálculo de estado, cobrindo o estorno
+     * ({@code removePayment}), o registro de pagamento e a liquidação
+     * diretos pela conta (sem passar pelo {@code BoletoService.settle}) e
+     * a reativação. O cancelamento não sincroniza: contas PAGO não podem
+     * ser canceladas, e contas sem pagamento não marcam o boleto.</p>
+     */
+    private void syncBoletoState(Payable payable) {
+        if (payable.getSourceType() != PayableSource.BOLETO || payable.getBoletoId() == null) {
+            return;
+        }
+        boletoRepository.findById(payable.getBoletoId()).ifPresent(boleto -> {
+            boolean paid = payable.getStatus() == PayableStatus.PAGO;
+            LocalDate paymentDate = paid ? payable.getPaymentDate() : null;
+            if (boleto.isPaid() != paid || !Objects.equals(boleto.getPaymentDate(), paymentDate)) {
+                log.info("Sincronizando boleto {} com a conta a pagar {}: paid={}, paymentDate={}",
+                        boleto.getId(), payable.getId(), paid, paymentDate);
+                boleto.setPaid(paid);
+                boleto.setPaymentDate(paymentDate);
+                boletoRepository.save(boleto);
+            }
+        });
     }
 
     // ---------------------------------------------------------------------
@@ -664,5 +702,28 @@ public class PayableService {
 
     private record SupplierResolved(String name, String taxId) {
         static final SupplierResolved EMPTY = new SupplierResolved(null, null);
+    }
+
+    /**
+     * Monta uma descrição legível para a conta a pagar gerada a partir de
+     * um boleto, combinando os campos de identificação disponíveis
+     * (nº obra, responsável, NF, parcela). Sempre inclui o
+     * ID do boleto como fallback de identificação.
+     */
+    private String montarDescricaoBoleto(Boleto boleto) {
+        StringBuilder sb = new StringBuilder("Boleto #").append(boleto.getId());
+        if (boleto.getContractWorkNumber() != null && !boleto.getContractWorkNumber().isBlank()) {
+            sb.append(" · Obra ").append(boleto.getContractWorkNumber());
+        }
+        if (boleto.getResponsibleName() != null && !boleto.getResponsibleName().isBlank()) {
+            sb.append(" · ").append(boleto.getResponsibleName());
+        }
+        if (boleto.getInvoiceNumber() != null && !boleto.getInvoiceNumber().isBlank()) {
+            sb.append(" · NF ").append(boleto.getInvoiceNumber());
+        }
+        if (boleto.getInstallmentNumber() != null) {
+            sb.append(" · Parcela ").append(boleto.getInstallmentNumber());
+        }
+        return sb.toString();
     }
 }
