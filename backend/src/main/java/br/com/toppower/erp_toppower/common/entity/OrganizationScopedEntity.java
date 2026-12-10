@@ -44,7 +44,8 @@ import org.hibernate.annotations.ParamDef;
  * </ul>
  */
 @MappedSuperclass
-@FilterDef(name = "organizationFilter", parameters = @ParamDef(name = "organizationId", type = Long.class))
+@FilterDef(name = "organizationFilter", applyToLoadByKey = true,
+        parameters = @ParamDef(name = "organizationId", type = Long.class))
 @Filter(name = "organizationFilter", condition = "organization_id = :organizationId")
 @EntityListeners({AuditingEntityListener.class, UpperCaseFieldListener.class, OrganizationEntityListener.class})
 @Getter

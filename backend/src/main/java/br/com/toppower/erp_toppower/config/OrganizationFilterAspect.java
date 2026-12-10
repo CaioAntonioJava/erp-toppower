@@ -2,12 +2,14 @@ package br.com.toppower.erp_toppower.config;
 
 import br.com.toppower.erp_toppower.common.context.OrganizationContext;
 import jakarta.persistence.EntityManager;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.aspectj.lang.annotation.Before;
 import org.hibernate.Session;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Aspect que habilita o filtro Hibernate {@code organizationFilter} em toda
@@ -15,21 +17,16 @@ import org.springframework.stereotype.Component;
  * JPQL/Criteria sobre entidades {@code OrganizationScopedEntity} receba
  * automaticamente {@code WHERE organization_id = :organizationId}.
  *
- * <p>Isso elimina a possibilidade de uma query esquecer o filtro de
- * Organization e vazar dados entre empresas — o isolamento é aplicado na
- * camada de persistência, não depende do programador lembrar em cada service.</p>
- *
  * <p>Funciona interceptando qualquer bean que implemente
  * {@code org.springframework.data.repository.Repository} (base de todos os
- * repositórios Spring Data). Antes de cada chamada, obtém o {@link Session}
- * Hibernate corrente via {@link EntityManager#unwrap(Session.class)} e
- * habilita o filtro com a Organization do {@link OrganizationContext}.</p>
+ * repositórios Spring Data). O filtro usa o {@link OrganizationContext}
+ * na mesma sessão Hibernate em que o repositório executa a operação.</p>
  *
  * <p><b>Limitações (anotar no código para futuros mantenedores):</b></p>
  * <ul>
  *   <li>Não filtra queries nativas ({@code nativeQuery=true}) — o filtro
- *       Hibernate só se aplica a JPQL/Criteria. O projeto não usa
- *       nativeQuery hoje; se surgir, validar isolamento manualmente.</li>
+ *       Hibernate também cobre cargas por chave primária. Consultas nativas
+ *       que retornam dados de negócio precisam aplicar o escopo.</li>
  *   <li>Não cobre uso direto de {@link EntityManager} (fora de repositórios
  *       Spring Data) — se surgir, habilitar o filtro manualmente.</li>
  *   <li>O filtro só é habilitado quando {@link OrganizationContext#get()} está
@@ -42,39 +39,44 @@ import org.springframework.stereotype.Component;
 @Component
 public class OrganizationFilterAspect {
 
-    private static final Logger log = LoggerFactory.getLogger(OrganizationFilterAspect.class);
-
     private final EntityManager entityManager;
+    private final TransactionTemplate transactionTemplate;
 
-    public OrganizationFilterAspect(EntityManager entityManager) {
+    public OrganizationFilterAspect(EntityManager entityManager, PlatformTransactionManager transactionManager) {
         this.entityManager = entityManager;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    /**
-     * Intercepta toda chamada a qualquer repositório Spring Data. Roda antes
-     * de cada método de repositório.
-     *
-     * <p>O {@link Session} do Hibernate é compartilhado por toda a transação
-     * corrente, então habilitar o filtro uma vez por chamada é suficiente —
-     * o filtro persiste para as queries seguintes dentro da mesma sessão.
-     * A checagem {@code getEnabledFilter(...)} evita re-habilitar.</p>
-     */
-    @Before("execution(* org.springframework.data.repository.Repository+.*(..))")
-    public void enableOrganizationFilter() {
+    @Around("execution(* org.springframework.data.repository.Repository+.*(..))")
+    public Object applyOrganizationFilter(ProceedingJoinPoint invocation) throws Throwable {
         Long organizationId = OrganizationContext.get();
         if (organizationId == null) {
-            // Sem Organization na requisição (ex: bootstrap, endpoint público,
-            // admin sem header ativo). Filtro desabilitado — vê tudo.
-            return;
+            return invocation.proceed();
         }
-        try {
-            Session session = entityManager.unwrap(Session.class);
-            if (session.getEnabledFilter("organizationFilter") == null) {
-                session.enableFilter("organizationFilter").setParameter("organizationId", organizationId);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            enableOrganizationFilter(organizationId);
+            return invocation.proceed();
+        }
+
+        // Chamadas avulsas também precisam compartilhar a sessão com o repositório.
+        return transactionTemplate.execute(status -> {
+            enableOrganizationFilter(organizationId);
+            try {
+                return invocation.proceed();
+            } catch (RuntimeException | Error ex) {
+                throw ex;
+            } catch (Throwable ex) {
+                throw new IllegalStateException("Falha ao executar operação do repositório.", ex);
             }
-        } catch (Exception e) {
-            // Em testes ou contextos sem Session Hibernate real, loga e segue.
-            log.warn("Não foi possível habilitar organizationFilter na Session Hibernate: {}", e.getMessage());
+        });
+    }
+
+    private void enableOrganizationFilter(Long organizationId) {
+        Session session = entityManager.unwrap(Session.class);
+        var filter = session.getEnabledFilter("organizationFilter");
+        if (filter == null) {
+            filter = session.enableFilter("organizationFilter");
         }
+        filter.setParameter("organizationId", organizationId);
     }
 }
