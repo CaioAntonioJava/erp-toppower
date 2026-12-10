@@ -112,7 +112,8 @@ public class BoletoService {
      * calcula os vencimentos a partir da data de vencimento (data base)
      * + prazos informados em {@code installmentTerms}. Cada boleto recebe
      * o mesmo {@code contractWorkNumber}, {@code responsibleName},
-     * {@code invoiceNumber} e {@code invoiceDate}, e o
+     * {@code invoiceNumber}, {@code invoiceDate}, {@code issuer} e
+     * {@code accountType}, e o
      * {@code installmentNumber} é preenchido automaticamente (1, 2, 3, ...).
      * Cada boleto dispara a geração de sua própria conta a pagar.
      */
@@ -170,6 +171,8 @@ public class BoletoService {
             boleto.setSupplierId(supplierId);
             boleto.setInvoiceNumber(request.invoiceNumber());
             boleto.setInvoiceDate(request.invoiceDate());
+            boleto.setIssuer(request.issuer());
+            boleto.setAccountType(request.accountType());
             // Número da parcela é gerado automaticamente no parcelamento.
             boleto.setInstallmentNumber(i + 1);
             // Agrupa todas as parcelas do mesmo plano.

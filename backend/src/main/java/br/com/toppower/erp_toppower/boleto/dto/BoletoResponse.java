@@ -52,6 +52,12 @@ public record BoletoResponse(
         @Schema(description = "Data da nota fiscal vinculada ao boleto, se houver.")
         LocalDate invoiceDate,
 
+        @Schema(description = "Emissor da conta, se houver (contas do dia a dia).")
+        String issuer,
+
+        @Schema(description = "Tipo de conta, se houver (energia, água, internet etc.).")
+        String accountType,
+
         @Schema(description = "Nº parcela do boleto, se houver.")
         Integer installmentNumber,
 

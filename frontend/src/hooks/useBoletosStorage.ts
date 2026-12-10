@@ -37,6 +37,10 @@ export interface NovoBoletoInput {
   invoiceNumber?: string | null
   /** Data da nota fiscal vinculada ao boleto (ISO yyyy-MM-dd, opcional). */
   invoiceDate?: string | null
+  /** Emissor da conta (opcional) — ex.: CEMIG. Contas do dia a dia. */
+  issuer?: string | null
+  /** Tipo de conta (opcional) — ex.: ENERGIA, AGUA, INTERNET. */
+  accountType?: string | null
   /** Número da parcela (manual). Ignorado quando installmentsCount > 1. */
   installmentNumber?: number | null
   /** Quantidade de parcelas a gerar. Default 1 (boleto avulso). */
@@ -89,6 +93,8 @@ export function useBoletosStorage() {
       supplierId: input.supplierId ?? null,
       invoiceNumber: input.invoiceNumber ?? null,
       invoiceDate: input.invoiceDate,
+      issuer: input.issuer ?? null,
+      accountType: input.accountType ?? null,
       installmentNumber: input.installmentNumber,
       installmentsCount: input.installmentsCount,
       installmentTerms: input.installmentTerms,

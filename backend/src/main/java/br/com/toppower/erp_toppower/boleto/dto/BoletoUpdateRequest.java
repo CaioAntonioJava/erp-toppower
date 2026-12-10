@@ -56,6 +56,17 @@ public record BoletoUpdateRequest(
                 example = "2026-08-01", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         LocalDate invoiceDate,
 
+        @Schema(description = "Emissor da conta. Envie string vazia para limpar.",
+                example = "CEMIG", maxLength = 120, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Size(max = 120, message = "Emissor deve ter no máximo {max} caracteres")
+        String issuer,
+
+        @Schema(description = "Tipo de conta (ex.: ENERGIA, AGUA, INTERNET). Envie string vazia "
+                + "para limpar.",
+                example = "ENERGIA", maxLength = 60, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Size(max = 60, message = "Tipo de conta deve ter no máximo {max} caracteres")
+        String accountType,
+
         @Schema(description = "Nº parcela (manual).",
                 example = "1", requiredMode = Schema.RequiredMode.NOT_REQUIRED, minimum = "1")
         @Min(value = 1, message = "Nº parcela deve ser no mínimo 1")

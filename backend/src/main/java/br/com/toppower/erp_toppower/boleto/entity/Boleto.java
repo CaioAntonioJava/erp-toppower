@@ -27,6 +27,8 @@ import java.time.LocalDate;
  *   <li>{@code supplierId} — empresa (fornecedor) vinculada ao boleto.</li>
  *   <li>{@code invoiceNumber} — número da nota fiscal vinculada.</li>
  *   <li>{@code invoiceDate} — data da nota fiscal.</li>
+ *   <li>{@code issuer} — emissor da conta (contas do dia a dia).</li>
+ *   <li>{@code accountType} — tipo de conta (energia, água, internet etc.).</li>
  *   <li>{@code installmentNumber} — número da parcela (manual ou automático).</li>
  *   <li>{@code value} — valor da parcela do boleto.</li>
  *   <li>{@code dueDate} — data de vencimento da parcela.</li>
@@ -108,6 +110,26 @@ public class Boleto extends OrganizationScopedEntity {
      */
     @Column(name = "invoice_date")
     private LocalDate invoiceDate;
+
+    /**
+     * Emissor da conta (campo livre, opcional) — ex.: CEMIG, SABESP,
+     * operadora de internet. Destina-se às contas do dia a dia (energia,
+     * água, internet etc.), que não pertencem a uma obra. Salvo em
+     * MAIÚSCULAS (UpperCaseFieldListener) quando presente.
+     */
+    @UpperCase
+    @Column(name = "issuer", length = 120)
+    private String issuer;
+
+    /**
+     * Tipo de conta (campo livre, opcional) — ex.: ENERGIA, AGUA,
+     * INTERNET. Distingue os boletos de contas do dia a dia dos boletos
+     * vinculados a obras. Salvo em MAIÚSCULAS
+     * (UpperCaseFieldListener) quando presente.
+     */
+    @UpperCase
+    @Column(name = "account_type", length = 60)
+    private String accountType;
 
     /**
      * Número da parcela do boleto (manual ou automático). Opcional.

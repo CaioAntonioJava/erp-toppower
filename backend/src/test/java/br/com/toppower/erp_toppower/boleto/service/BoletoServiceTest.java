@@ -77,6 +77,8 @@ class BoletoServiceTest {
                 null,                 // supplierId (usa genérico)
                 "NF-00123",           // invoiceNumber
                 LocalDate.of(2026, 7, 20), // invoiceDate
+                "CEMIG",              // issuer (replicado para cada parcela)
+                "ENERGIA",            // accountType
                 null,                 // installmentNumber (ignorado no parcelamento)
                 3,                    // installmentsCount
                 "30/60/90");          // installmentTerms
@@ -186,12 +188,31 @@ class BoletoServiceTest {
     }
 
     @Test
+    void createInstallments_replicaIssuerEAccountTypeNasParcelas() {
+        BoletoCreateRequest request = parcelamentoRequest(
+                new BigDecimal("300.00"), LocalDate.of(2026, 8, 15));
+
+        mockGenericSupplier();
+        mockSaveWithIds();
+        when(payableService.generateFromBoleto(any(Boleto.class)))
+                .thenReturn(Optional.empty());
+        when(supplierRepository.findById(99L)).thenReturn(Optional.empty());
+
+        List<BoletoResponse> result = boletoService.create(request);
+
+        for (BoletoResponse parcela : result) {
+            assertEquals("CEMIG", parcela.issuer());
+            assertEquals("ENERGIA", parcela.accountType());
+        }
+    }
+
+    @Test
     void createInstallments_rejeitaQuandoTermosDiferemDeInstallmentsCount() {
         // 3 parcelas mas apenas 2 prazos ("30/60")
         BoletoCreateRequest request = new BoletoCreateRequest(
                 "CT-001", "RESP", new BigDecimal("300.00"),
                 LocalDate.of(2026, 8, 15), null, null,
-                null, null, null,
+                null, null, null, null, null,
                 3, "30/60");
 
         assertThrows(InvalidInstallmentPlanException.class,
@@ -203,7 +224,7 @@ class BoletoServiceTest {
         BoletoCreateRequest request = new BoletoCreateRequest(
                 "CT-001", "RESP", new BigDecimal("300.00"),
                 LocalDate.of(2026, 8, 15), null, null,
-                null, null, null,
+                null, null, null, null, null,
                 3, "");
 
         assertThrows(InvalidInstallmentPlanException.class,
@@ -216,7 +237,7 @@ class BoletoServiceTest {
         BoletoCreateRequest request = new BoletoCreateRequest(
                 "CT-001", "RESP", new BigDecimal("150.00"),
                 LocalDate.of(2026, 8, 15), null, null,
-                null, null, null,
+                null, null, null, null, null,
                 1, null);
 
         mockGenericSupplier();

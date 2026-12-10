@@ -29,6 +29,10 @@ interface FormState {
   invoiceNumber: string
   invoiceDate: string
   installmentNumber: string
+  /** Emissor da conta (contas do dia a dia, ex.: CEMIG). */
+  issuer: string
+  /** Tipo de conta (contas do dia a dia, ex.: energia). */
+  accountType: string
   valor: string
   dueDate: string
   installmentsCount: string
@@ -41,6 +45,8 @@ const EMPTY: FormState = {
   invoiceNumber: '',
   invoiceDate: '',
   installmentNumber: '',
+  issuer: '',
+  accountType: '',
   valor: '',
   dueDate: '',
   installmentsCount: '1',
@@ -151,6 +157,8 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
           responsibleName: editBoleto.responsibleName ?? '',
           invoiceNumber: editBoleto.invoiceNumber ?? '',
           invoiceDate: editBoleto.invoiceDate ?? '',
+          issuer: editBoleto.issuer ?? '',
+          accountType: editBoleto.accountType ?? '',
           installmentNumber: editBoleto.installmentNumber != null ? String(editBoleto.installmentNumber) : '',
           valor: String(editBoleto.value),
           dueDate: editBoleto.dueDate,
@@ -207,6 +215,8 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
     const responsibleName = form.responsibleName.trim()
     const invoiceNumber = form.invoiceNumber.trim()
     const invoiceDate = form.invoiceDate || undefined
+    const issuer = form.issuer.trim()
+    const accountType = form.accountType.trim()
     const installmentNumberRaw = form.installmentNumber.trim()
     const installmentNumber = installmentNumberRaw ? parseInt(installmentNumberRaw, 10) : null
     const valor = parseNumber(form.valor)
@@ -258,6 +268,8 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
           supplierId: supplierId ?? null,
           invoiceNumber: invoiceNumber || null,
           invoiceDate: invoiceDate || null,
+          issuer: issuer || null,
+          accountType: accountType || null,
           installmentNumber: installmentNumber != null && installmentNumber >= 1 ? installmentNumber : null,
         })
       } else {
@@ -270,6 +282,8 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
           attachment: attachment ?? undefined,
           invoiceNumber: invoiceNumber || null,
           invoiceDate: invoiceDate || null,
+          issuer: issuer || null,
+          accountType: accountType || null,
           installmentNumber: !parcelado && installmentNumber != null && installmentNumber >= 1
             ? installmentNumber
             : null,
@@ -421,6 +435,34 @@ export function BoletoFormModal({ open, onClose, onSubmit, editBoleto, onUpdate 
               onChange={(e) => setField('installmentNumber', e.target.value)}
               disabled={parcelado}
               hint={parcelado ? 'Gerado automaticamente em parcelamento.' : undefined}
+            />
+          </div>
+
+          {/* Separador visual: os campos acima pertencem ao fluxo de obra
+              (Nº Obra, responsável, fornecedor, NF); abaixo, os dados das
+              contas do dia a dia. */}
+          <div className="flex items-center gap-3 pt-2" role="presentation">
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Contas do dia a dia
+            </span>
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+          </div>
+
+          {/* Emissor + tipo de conta (energia, água, internet etc.),
+              opcionais — boletos de consumo não têm obra vinculada. */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Emissor (opcional)"
+              placeholder="Ex.: CEMIG, SABESP, VIVO"
+              value={form.issuer}
+              onChange={(e) => setField('issuer', e.target.value)}
+            />
+            <Input
+              label="Tipo de conta (opcional)"
+              placeholder="Ex.: Energia, Água, Internet"
+              value={form.accountType}
+              onChange={(e) => setField('accountType', e.target.value)}
             />
           </div>
 

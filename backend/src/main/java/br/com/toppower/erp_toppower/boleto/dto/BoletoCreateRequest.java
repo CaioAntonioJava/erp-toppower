@@ -63,6 +63,20 @@ public record BoletoCreateRequest(
                 example = "2026-08-01", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         LocalDate invoiceDate,
 
+        @Schema(description = "Emissor da conta (campo livre, opcional) — ex.: CEMIG, SABESP, "
+                + "operadora de internet. Usado nos boletos de contas do dia a dia.",
+                example = "CEMIG", requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                maxLength = 120)
+        @Size(max = 120, message = "Emissor deve ter no máximo {max} caracteres")
+        String issuer,
+
+        @Schema(description = "Tipo de conta (campo livre, opcional) — ex.: ENERGIA, AGUA, "
+                + "INTERNET. Distingue boletos de contas do dia a dia dos de obras.",
+                example = "ENERGIA", requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                maxLength = 60)
+        @Size(max = 60, message = "Tipo de conta deve ter no máximo {max} caracteres")
+        String accountType,
+
         @Schema(description = "Número da parcela (manual). Ignorado quando installmentsCount > 1 "
                 + "(o número da parcela é gerado automaticamente: 1, 2, 3, ...). "
                 + "Para boleto avulso (installmentsCount = 1), informe manualmente se desejado.",

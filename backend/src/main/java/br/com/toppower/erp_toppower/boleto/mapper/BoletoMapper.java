@@ -33,6 +33,8 @@ public final class BoletoMapper {
         boleto.setSupplierId(request.supplierId());
         boleto.setInvoiceNumber(request.invoiceNumber());
         boleto.setInvoiceDate(request.invoiceDate());
+        boleto.setIssuer(request.issuer());
+        boleto.setAccountType(request.accountType());
         boleto.setInstallmentNumber(request.installmentNumber());
         return boleto;
     }
@@ -64,6 +66,8 @@ public final class BoletoMapper {
                 boleto.getPaymentDate(),
                 boleto.getInvoiceNumber(),
                 boleto.getInvoiceDate(),
+                boleto.getIssuer(),
+                boleto.getAccountType(),
                 boleto.getInstallmentNumber(),
                 boleto.getInstallmentPlanId(),
                 boleto.getCreatedAt(),
@@ -105,6 +109,13 @@ public final class BoletoMapper {
         }
         if (request.invoiceDate() != null) {
             boleto.setInvoiceDate(request.invoiceDate());
+        }
+        if (request.issuer() != null) {
+            // String vazia limpa o campo (convenção de PATCH parcial).
+            boleto.setIssuer(request.issuer().isBlank() ? null : request.issuer());
+        }
+        if (request.accountType() != null) {
+            boleto.setAccountType(request.accountType().isBlank() ? null : request.accountType());
         }
         if (request.installmentNumber() != null) {
             boleto.setInstallmentNumber(request.installmentNumber());

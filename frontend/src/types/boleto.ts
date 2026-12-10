@@ -28,6 +28,10 @@ export interface BoletoResponse {
   invoiceNumber: string | null
   /** Data da nota fiscal vinculada ao boleto, se houver. */
   invoiceDate: string | null
+  /** Emissor da conta, se houver (ex.: CEMIG — contas do dia a dia). */
+  issuer: string | null
+  /** Tipo de conta, se houver (ex.: ENERGIA, AGUA, INTERNET). */
+  accountType: string | null
   /** Número da parcela do boleto, se houver. */
   installmentNumber: number | null
   /** ID do plano de parcelamento que agrupa as parcelas, se houver. */
@@ -57,6 +61,11 @@ export interface BoletoCreateRequest {
   invoiceNumber?: string | null
   /** Data da nota fiscal vinculada ao boleto (ISO yyyy-MM-dd, opcional). */
   invoiceDate?: string | null
+  /** Emissor da conta (opcional) — ex.: CEMIG, SABESP. Destina-se às
+   * contas do dia a dia (energia, água, internet etc.). */
+  issuer?: string | null
+  /** Tipo de conta (opcional) — ex.: ENERGIA, AGUA, INTERNET. */
+  accountType?: string | null
   /** Número da parcela (manual). Ignorado quando installmentsCount > 1
    * (o número da parcela é gerado automaticamente). */
   installmentNumber?: number | null
@@ -83,6 +92,10 @@ export interface BoletoUpdateRequest {
   invoiceNumber?: string | null
   /** Data da nota fiscal (ISO yyyy-MM-dd). */
   invoiceDate?: string | null
+  /** Emissor da conta (string vazia limpa o campo). */
+  issuer?: string | null
+  /** Tipo de conta (string vazia limpa o campo). */
+  accountType?: string | null
   /** Número da parcela (manual). */
   installmentNumber?: number | null
 }
