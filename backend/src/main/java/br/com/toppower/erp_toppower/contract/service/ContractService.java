@@ -29,6 +29,7 @@ import br.com.toppower.erp_toppower.receivable.repository.ReceivableRepository;
 import br.com.toppower.erp_toppower.receivable.service.ReceivableService;
 import br.com.toppower.erp_toppower.servicetemplate.entity.ServiceTemplate;
 import br.com.toppower.erp_toppower.servicetemplate.repository.ServiceTemplateRepository;
+import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -122,13 +123,10 @@ public class ContractService {
     /**
      * Cria um contrato. Cada tentativa (contrato + cláusulas + controle
      * financeiro) roda em transação própria ({@link TransactionTemplate})
-     * para permitir regenerar a sequência do código quando dois usuários
-     * emitem contratos simultaneamente e a unique de código rejeita a
-     * segunda inserção no commit ({@code DataIntegrityViolationException}).
+     * para poder retentar após uma violação de integridade. O bloqueio
+     * da organização serializa a alocação da sequência em cada tentativa.
      */
     public ContractResponse create(ContractCreateRequest request) {
-        validateClientReference(request.customerId(), request.companyId(), true);
-
         DataIntegrityViolationException lastFailure = null;
         for (int attempt = 1; attempt <= CODE_GENERATION_MAX_ATTEMPTS; attempt++) {
             try {
@@ -142,6 +140,11 @@ public class ContractService {
 
     /** Executa uma tentativa atômica de criação do contrato. */
     private ContractResponse createOnce(ContractCreateRequest request) {
+        // O bloqueio precede a primeira leitura que pode abrir um snapshot no MySQL.
+        Long organizationId = OrganizationContext.require();
+        organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+        validateClientReference(request.customerId(), request.companyId(), true);
         Contract contract = ContractMapper.toEntity(request);
         applyNextCode(contract);
         applyDefaults(contract, request);

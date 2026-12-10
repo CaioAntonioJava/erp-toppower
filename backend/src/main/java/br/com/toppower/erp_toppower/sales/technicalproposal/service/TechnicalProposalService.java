@@ -34,6 +34,7 @@ import br.com.toppower.erp_toppower.sales.technicalproposal.repository.Technical
 import br.com.toppower.erp_toppower.sales.technicalproposal.repository.TechnicalProposalServiceItemRepository;
 import br.com.toppower.erp_toppower.receivable.repository.ReceivableRepository;
 import br.com.toppower.erp_toppower.receivable.service.ReceivableService;
+import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -111,6 +112,10 @@ public class TechnicalProposalService {
 
     @Transactional
     public TechnicalProposalResponse create(TechnicalProposalCreateRequest request) {
+        // O bloqueio precede a primeira leitura que pode abrir um snapshot no MySQL.
+        Long organizationId = OrganizationContext.require();
+        organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         validateClientReference(request.customerId(), request.companyId(), true);
         validateCarrierReference(request.carrierId(), true);
         validateItemsPresence(request.serviceItems(), request.productItems());

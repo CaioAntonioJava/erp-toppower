@@ -33,6 +33,8 @@ import br.com.toppower.erp_toppower.sales.salesorder.repository.SalesOrderReposi
 import br.com.toppower.erp_toppower.receivable.service.ReceivableService;
 import br.com.toppower.erp_toppower.stock.enums.MovementSource;
 import br.com.toppower.erp_toppower.stock.service.StockService;
+import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
+import br.com.toppower.erp_toppower.organization.repository.OrganizationRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -98,6 +100,7 @@ public class SalesOrderService {
     private final StockService stockService;
     private final CarrierRepository carrierRepository;
     private final ReceivableService receivableService;
+    private final OrganizationRepository organizationRepository;
 
     public SalesOrderService(SalesOrderRepository salesOrderRepository,
                              SalesOrderItemRepository salesOrderItemRepository,
@@ -108,7 +111,8 @@ public class SalesOrderService {
                              SellerRepository sellerRepository,
                              StockService stockService,
                              CarrierRepository carrierRepository,
-                             ReceivableService receivableService) {
+                             ReceivableService receivableService,
+                             OrganizationRepository organizationRepository) {
         this.salesOrderRepository = salesOrderRepository;
         this.salesOrderItemRepository = salesOrderItemRepository;
         this.quotationRepository = quotationRepository;
@@ -119,6 +123,7 @@ public class SalesOrderService {
         this.stockService = stockService;
         this.carrierRepository = carrierRepository;
         this.receivableService = receivableService;
+        this.organizationRepository = organizationRepository;
     }
 
     // ---------------------------------------------------------------------
@@ -127,6 +132,7 @@ public class SalesOrderService {
 
     @Transactional
     public SalesOrderResponse create(SalesOrderCreateRequest request) {
+        lockOrganizationForNumbering();
         validateClientReference(request.customerId(), request.companyId(), true);
         validateCarrierReference(request.carrierId(), true);
         validateItemsConsistency(request.items());
@@ -168,6 +174,7 @@ public class SalesOrderService {
      */
     @Transactional
     public SalesOrderResponse createFromQuotation(Long quotationId, SalesOrderFromQuotationRequest override) {
+        lockOrganizationForNumbering();
         Quotation quotation = quotationRepository.findById(quotationId)
                 .orElseThrow(() -> new QuotationNotFoundException(quotationId));
 
@@ -523,6 +530,13 @@ public class SalesOrderService {
      * {@link #PREFIX}, sequência independente por Organization/ano e
      * ano corrente.
      */
+    private void lockOrganizationForNumbering() {
+        // O bloqueio precede a primeira leitura que pode abrir um snapshot no MySQL.
+        Long organizationId = OrganizationContext.require();
+        organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+    }
+
     private void applyNextCode(SalesOrder order) {
         Long orgId = OrganizationContext.require();
         int year = LocalDate.now().getYear();

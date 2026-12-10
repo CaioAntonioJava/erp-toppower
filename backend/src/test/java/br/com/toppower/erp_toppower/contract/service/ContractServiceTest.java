@@ -40,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -97,6 +98,8 @@ class ContractServiceTest {
                 new TransactionTemplate(transactionManager));
         // applyNextCode resolve o prefixo da Organization ativa.
         OrganizationContext.set(1L);
+        lenient().when(organizationRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(new Organization()));
     }
 
     @AfterEach
