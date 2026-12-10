@@ -55,7 +55,7 @@ public class BootstrapRunner implements CommandLineRunner {
                            UserOrganizationRepository userOrganizationRepository,
                            PasswordEncoder passwordEncoder,
                            @Value("${app.bootstrap.admin.email:admin@toppower.com.br}") String adminEmail,
-                           @Value("${app.bootstrap.admin.password:Admin@123}") String adminPassword,
+                           @Value("${app.bootstrap.admin.password:}") String adminPassword,
                            @Value("${app.bootstrap.enabled:true}") boolean bootstrapEnabled) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
@@ -125,12 +125,10 @@ public class BootstrapRunner implements CommandLineRunner {
             return;
         }
 
-        log.warn("=================================================================");
-        log.warn(" TABELA DE USUÁRIOS VAZIA: criando administrador padrão.");
-        log.warn("   E-mail:  {}", adminEmail);
-        log.warn("   Senha:   {}", adminPassword);
-        log.warn("   -> Defina APP_BOOTSTRAP_ADMIN_PASSWORD=<outra-senha> no .env antes de subir para produção.");
-        log.warn("=================================================================");
+        if (adminPassword.isBlank()) {
+            throw new IllegalStateException(
+                    "Defina APP_BOOTSTRAP_ADMIN_PASSWORD para criar o administrador inicial.");
+        }
 
         User admin = new User();
         admin.setEmail(adminEmail);

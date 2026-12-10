@@ -65,7 +65,10 @@ Edite o `.env` e preencha:
 ```env
 DB_PASSWORD=<uma-senha-forte>
 JWT_SECRET=<secret-gerado-com-openssl-rand-base64-48>
+APP_BOOTSTRAP_ADMIN_PASSWORD=<uma-senha-exclusiva-para-o-administrador>
 ```
+
+`APP_BOOTSTRAP_ADMIN_PASSWORD` é necessária quando o bootstrap está ativo e a tabela de usuários está vazia. Em instalações existentes, a senha do administrador é gerenciada pelo cadastro de usuários. Troque a senha no ERP se a conta ainda usar a antiga senha padrão.
 
 > ⚠️ O `.env` está no `.gitignore` e **não** deve ser commitado (contém segredos).
 
@@ -112,10 +115,8 @@ docker compose restart backend
 | Porta | Serviço |
 |-------|---------|
 | 8080 | Frontend (nginx) |
-| 8081 | Backend (Spring Boot) |
-| 3306 | MySQL |
-
-Se a porta 3306 já estiver em uso na sua máquina (MySQL local), altere o mapeamento no `docker-compose.yml` para `"3307:3306"`.
+| 8081 | Backend (Spring Boot), acessível apenas em loopback |
+| 3306 | MySQL, acessível pela rede interna do Compose |
 
 ## Persistência
 
@@ -132,6 +133,9 @@ Ambos sobrevivem a `docker compose down`. Só são apagados com `docker compose 
 | `DB_PASSWORD` | — | Senha do root do MySQL |
 | `JWT_SECRET` | — | Secret para assinar tokens JWT |
 | `JWT_EXPIRATION_HOURS` | `24` | Validade do token JWT |
+| `APP_BOOTSTRAP_ENABLED` | `true` | Inicializa organizações e administrador em tabelas vazias |
+| `APP_BOOTSTRAP_ADMIN_EMAIL` | `admin@toppower.com.br` | E-mail do administrador inicial |
+| `APP_BOOTSTRAP_ADMIN_PASSWORD` | — | Senha obrigatória para criar o administrador inicial |
 | `CEP_AUTO_IMPORT` | `true` | Auto-importa a base de CEPs no boot se a tabela estiver vazia |
 
 ## Estrutura dos arquivos Docker

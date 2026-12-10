@@ -2,11 +2,11 @@
 # ERP TopPower — orquestração completa (bd + backend + frontend)
 # Uso:
 #   1) copie .env.example -> .env  e ajuste as senhas/secrets
-#   2) docker compose up -d --build
+#   2) defina APP_BOOTSTRAP_ADMIN_PASSWORD ao inicializar uma base nova
+#   3) docker compose up -d --build
 # Acesse:
 #   - Frontend:  http://localhost:8080
 #   - Backend:   http://localhost:8081  (Swagger: /swagger-ui.html)
-#   - MySQL:     localhost:3306
 # ============================================================
 
 services:
@@ -16,19 +16,17 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_NAME:-erp-toppower-api}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-changeme}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
     # Encoding/collation necessárias para pt_BR (acentuação).
     # Nota: MYSQL_CHARSET/MYSQL_COLLATION não são env vars válidas na
     # imagem oficial MySQL; usa-se command para isso.
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-changeme}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -51,14 +49,17 @@ services:
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-erp-toppower-api}
       DB_USERNAME: ${DB_USERNAME:-root}
-      DB_PASSWORD: ${DB_PASSWORD:-changeme}
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
       # JWT
-      JWT_SECRET: ${JWT_SECRET:-changeme-gere-um-secret-seguro-com-openssl-rand-base64-48}
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
       JWT_EXPIRATION_HOURS: ${JWT_EXPIRATION_HOURS:-24}
+      APP_BOOTSTRAP_ENABLED: ${APP_BOOTSTRAP_ENABLED:-true}
+      APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-admin@toppower.com.br}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
       # Uploads de logos
       APP_UPLOADS_DIR: /app/uploads
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     volumes:
       - backend_uploads:/app/uploads
     networks:
