@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -86,14 +88,22 @@ public class BoletoAttachmentService {
         String extension = FilenameUtils.getExtension(originalName);
         String storedName = boletoId + "-" + UUID.randomUUID() + "." + extension;
 
-        try {
-            Path targetDir = attachmentsDirectory();
-            Files.createDirectories(targetDir);
-            Path targetFile = targetDir.resolve(storedName).normalize();
-            // Guarda contra path traversal no nome resolvido.
-            if (!targetFile.startsWith(targetDir)) {
-                throw new InvalidBoletoAttachmentException("Nome de arquivo inválido.");
+        Path targetDir = attachmentsDirectory();
+        Path targetFile = targetDir.resolve(storedName).normalize();
+        if (!targetFile.startsWith(targetDir)) {
+            throw new InvalidBoletoAttachmentException("Nome de arquivo inválido.");
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    deleteFile(targetFile);
+                }
             }
+        });
+
+        try {
+            Files.createDirectories(targetDir);
             try (InputStream in = file.getInputStream()) {
                 Files.copy(in, targetFile, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -174,16 +184,25 @@ public class BoletoAttachmentService {
     public void delete(Long boletoId, Long attachmentId) {
         BoletoAttachment attachment = attachmentRepository.findByIdAndBoletoId(attachmentId, boletoId)
                 .orElseThrow(() -> new BoletoAttachmentNotFoundException(boletoId, attachmentId));
-        try {
-            Path targetDir = attachmentsDirectory();
-            Path targetFile = targetDir.resolve(attachment.getStoredName()).normalize();
-            if (targetFile.startsWith(targetDir)) {
-                Files.deleteIfExists(targetFile);
-            }
-        } catch (IOException ex) {
-            log.warn("Falha ao remover arquivo do anexo {}: {}", attachmentId, ex.getMessage());
-        }
+        Path targetDir = attachmentsDirectory();
+        Path targetFile = targetDir.resolve(attachment.getStoredName()).normalize();
         attachmentRepository.delete(attachment);
+        if (targetFile.startsWith(targetDir)) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteFile(targetFile);
+                }
+            });
+        }
+    }
+
+    private void deleteFile(Path targetFile) {
+        try {
+            Files.deleteIfExists(targetFile);
+        } catch (IOException ex) {
+            log.warn("Falha ao remover arquivo de anexo {}.", targetFile.getFileName(), ex);
+        }
     }
 
     /** Conteúdo carregado do disco para streaming ao cliente. */
