@@ -63,6 +63,11 @@ public class SalesPdfService {
      */
     public byte[] render(String templateName, Map<String, Object> model) {
         Context thymeleafContext = new Context(Locale.forLanguageTag("pt-BR"), model);
+        boolean eletromax = model.get("issuer") instanceof IssuerView emissor && emissor.usaEletromax();
+        thymeleafContext.setVariable("eletromax", eletromax);
+        if (eletromax) {
+            thymeleafContext.setVariable("logoEletromax", EletromaxPdf.logoDataUri());
+        }
 
         String xhtml;
         try {
@@ -112,6 +117,9 @@ public class SalesPdfService {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
+            if (eletromax) {
+                EletromaxPdf.registrarFontes(builder);
+            }
             // A4 retrato como fallback quando o CSS do template não
             // declara @page size. O CSS do styles.html já define A4,
             // então esta linha só atua em caso de template sem @page.

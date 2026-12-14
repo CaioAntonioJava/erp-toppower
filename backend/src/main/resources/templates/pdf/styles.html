@@ -1,4 +1,5 @@
-<style xmlns:th="http://www.thymeleaf.org" th:fragment="shared" type="text/css">
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="shared">
+<style type="text/css">
   /* A4 no OpenHTMLtoPDF. A identificação e a paginação ficam na margem. */
   @page {
     size: A4;
@@ -132,3 +133,7 @@
   .assinaturas td { padding: 16mm 10pt 0; text-align: center; font-size: 9.5pt; }
   .assinaturas .rotulo { padding-top: 5pt; border-top: 0.75pt solid #526e80; }
 </style>
+<th:block th:if="${eletromax}">
+  <style th:replace="~{pdf/eletromax :: estilos}"></style>
+</th:block>
+</th:block>

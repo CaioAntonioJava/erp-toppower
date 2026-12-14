@@ -35,6 +35,6 @@
     </div>
   </th:block>
 
-  <div th:replace="~{pdf/fragments/fechamento :: assinaturas('Contratante', ${contract.clientName}, 'Contratada', ${issuer.tradeName})}"></div>
+  <div th:replace="~{pdf/fragments/fechamento :: assinaturas('Contratante', ${contract.clientName}, 'Contratada', ${eletromax ? issuer.corporateName : issuer.tradeName})}"></div>
 </body>
 </html>

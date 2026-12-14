@@ -30,6 +30,16 @@ public record IssuerView(
         List<String> addressLines
 ) {
 
+    private static final String CNPJ_MATERIAIS = "59.530.698/0001-08";
+
+    public IssuerView {
+        cnpjFormatted = formatCnpj(cnpjFormatted);
+    }
+
+    public boolean usaEletromax() {
+        return CNPJ_MATERIAIS.equals(cnpjFormatted);
+    }
+
     public static IssuerView from(OrganizationResponse org) {
         if (org == null) {
             return null;
@@ -38,7 +48,7 @@ public record IssuerView(
         return new IssuerView(
                 nullToDash(org.corporateName()),
                 nullToDash(org.tradeName()),
-                formatCnpj(org.cnpj()),
+                org.cnpj(),
                 nullToDash(org.stateRegistration()),
                 nullToDash(org.municipalRegistration()),
                 nullToDash(org.phone()),

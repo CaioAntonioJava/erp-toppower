@@ -1,23 +1,26 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="issuer(titulo, numero, referencia)">
   <!-- O rodapé identifica também as folhas destacadas do documento. -->
-  <div class="referencia" th:text="${referencia}"></div>
+  <div class="referencia" th:text="${eletromax ? 'Eletromax · ' + referencia : referencia}"></div>
 
   <table class="emissor">
     <tr>
-      <td class="marca">
-        <img th:if="${!#strings.isEmpty(issuer.logoDataUri)}" th:src="${issuer.logoDataUri}" alt="Logo"/>
-        <div th:if="${#strings.isEmpty(issuer.logoDataUri)}">TOP <span>POWER</span></div>
+      <td class="marca" th:with="logo=${eletromax ? logoEletromax : issuer.logoDataUri}">
+        <img th:if="${!#strings.isEmpty(logo)}" th:src="${logo}" th:alt="${eletromax ? 'Eletromax' : 'Logo'}"/>
+        <div th:if="${#strings.isEmpty(logo)}">TOP <span>POWER</span></div>
       </td>
       <td class="cadastro">
-        <div class="empresa" th:text="${issuer.tradeName != '—' ? issuer.tradeName : issuer.corporateName}"></div>
-        <div th:if="${issuer.corporateName != '—' and issuer.tradeName != '—' and issuer.corporateName != issuer.tradeName}"
+        <div class="empresa" th:text="${!eletromax and issuer.tradeName != '—' ? issuer.tradeName : issuer.corporateName}"></div>
+        <div th:if="${!eletromax and issuer.corporateName != '—' and issuer.tradeName != '—' and issuer.corporateName != issuer.tradeName}"
              th:text="${issuer.corporateName}"></div>
         <div>
           <span th:if="${issuer.cnpjFormatted != '—'}">CNPJ [[${issuer.cnpjFormatted}]]</span>
           <span th:if="${issuer.stateRegistration != '—'}">&#160; IE [[${issuer.stateRegistration}]]</span>
           <span th:if="${issuer.municipalRegistration != '—'}">&#160; IM [[${issuer.municipalRegistration}]]</span>
         </div>
-        <div th:text="${#strings.listJoin(issuer.addressLines, ' · ')}"></div>
+        <div th:unless="${eletromax}" th:text="${#strings.listJoin(issuer.addressLines, ' · ')}"></div>
+        <div th:if="${eletromax}" class="endereco">
+          <span th:each="linha, i : ${issuer.addressLines}" th:text="${i.first or i.last ? linha : ' · ' + linha}"></span>
+        </div>
         <div>
           <span th:if="${issuer.phoneLabel() != null}" th:text="${issuer.phoneLabel()}"></span>
           <span th:if="${issuer.phoneLabel() != null and issuer.emailLabel() != null}"> · </span>
