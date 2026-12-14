@@ -22,6 +22,9 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
@@ -42,7 +45,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Renderiza os DTOs da API com o mesmo mecanismo de templates usado em produção. */
+@ParameterizedClass
+@ValueSource(booleans = {false, true})
 class SalesPdfServiceTest {
+
+    @Parameter
+    boolean materiais;
 
     private static final LocalDate DATA = LocalDate.of(2026, 12, 14);
     private static final String CLIENTE = "Indústria de Equipamentos e Soluções em Automação Industrial Ltda.";
@@ -61,9 +69,13 @@ class SalesPdfServiceTest {
         engine.setTemplateResolver(resolver);
         service = new SalesPdfService(engine);
 
-        modelo.put("issuer", new IssuerView(
+        modelo.put("issuer", materiais ? new IssuerView(
+                "TOP POWER MATERIAIS LTDA ME", "TOP POWER MATERIAIS", "59530698000108",
+                "671.700.534.116", "62965010", "(19) 0000-0000", "contato@example.com", null, null,
+                List.of("Rua João Ravagnani, 36", "Jardim Residencial Ravagnani", "Sumaré/SP - CEP 13171-456"))
+                : new IssuerView(
                 "TOP POWER ENGENHARIA E COMÉRCIO DE MATERIAIS ELÉTRICOS LTDA.",
-                "Top Power Engenharia", "00.000.000/0001-00", "000.000.000.000", "12345",
+                "Top Power Engenharia", "13.433.616/0001-06", "000.000.000.000", "12345",
                 "(19) 0000-0000", "contato@example.com", null, null,
                 List.of("Av. das Indústrias, 120", "Distrito Industrial", "Sumaré/SP - CEP 13000-000")));
         modelo.put("productNames", Map.of(
@@ -145,8 +157,9 @@ class SalesPdfServiceTest {
         var condicoes = List.of(new TechnicalProposalConditionResponse(1L, "Prazo de execução",
                 "Até 10 dias úteis após a aprovação da proposta.", 1));
         modelo.put("serviceTemplateNames", Map.of(1L, "Inspeção elétrica"));
+        String prefixo = materiais ? "PL" : "PT";
         modelo.put("proposal", new TechnicalProposalResponse(
-                1L, "PT", 1L, 2026, "PT-001-2026", null, 1L, TechnicalProposalResponse.ClientType.COMPANY,
+                1L, prefixo, 1L, 2026, prefixo + "-001-2026", null, 1L, TechnicalProposalResponse.ClientType.COMPANY,
                 CLIENTE, "EMP001", null, "<p>Avaliação das instalações da unidade industrial.</p>",
                 2, "Eng. Roberto Lima", "roberto@example.com", "(19) 90000-0000",
                 TechnicalProposalStatus.EM_ANDAMENTO, DATA, null, servicos, List.of(), condicoes,
@@ -175,8 +188,9 @@ class SalesPdfServiceTest {
                 new ContractClauseResponse(1L, 1, "CLÁUSULA PRIMEIRA - DO OBJETO", conteudo, null, null, null),
                 new ContractClauseResponse(2L, 2, "CLÁUSULA SEGUNDA - DA ENTREGA",
                         "<p>Entrega dos relatórios em formato digital.</p>", null, null, null));
+        String prefixo = materiais ? "CL" : "CT";
         modelo.put("contract", new ContractResponse(
-                1L, "CT", 1L, 2026, "CT-001-2026", null, 1L, "COMPANY", "Luz & Energia", "EMP001",
+                1L, prefixo, 1L, 2026, prefixo + "-001-2026", null, 1L, "COMPANY", "Luz & Energia", "EMP001",
                 "Contrato de prestação de serviços", "Serviços de engenharia elétrica para Luz & Energia.",
                 ContractStatus.ATIVO, DATA, new BigDecimal("9731.55"), PaymentCondition.PIX,
                 null, null, null, null, null, clausulas));
@@ -195,7 +209,8 @@ class SalesPdfServiceTest {
     private PDDocument renderizar(String nome) throws IOException {
         var bytes = service.render("pdf/" + nome, modelo);
         // Mantém as amostras disponíveis para inspeção visual local.
-        Files.write(Path.of("target", "pdf_" + nome + ".pdf"), bytes);
+        String prefixo = materiais ? "pdf_eletromax_" : "pdf_";
+        Files.write(Path.of("target", prefixo + nome + ".pdf"), bytes);
         return PDDocument.load(bytes);
     }
 
@@ -216,6 +231,19 @@ class SalesPdfServiceTest {
         leitor.setEndPage(pagina);
         String texto = leitor.getText(pdf).replaceAll("\\s+", " ");
         assertTrue(texto.contains("Página " + pagina + " de " + pdf.getNumberOfPages()));
+        assertEquals(materiais, texto.contains("Eletromax · "));
+        if (pagina == 1) {
+            var recursos = pdf.getPage(0).getResources();
+            assertEquals(materiais, recursos.getXObjectNames().iterator().hasNext(), "Logo no cabeçalho");
+            boolean manrope = false;
+            for (var nome : recursos.getFontNames()) {
+                var fonte = recursos.getFont(nome);
+                if (fonte.getName().contains("Manrope") && fonte.isEmbedded()) manrope = true;
+            }
+            assertEquals(materiais, manrope, "Fonte da Eletromax");
+            assertTrue(texto.contains(materiais ? "59.530.698/0001-08" : "13.433.616/0001-06"));
+            assertTrue(texto.contains(materiais ? "TOP POWER MATERIAIS LTDA ME" : "Top Power Engenharia"));
+        }
         return texto;
     }
 }
