@@ -26,14 +26,14 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
     /**
      * Verifica se já existe uma Organization com o prefixo de Proposta
      * Técnica informado. O prefixo é globalmente único (constraint
-     * {@code uk_organizations_proposal_prefix} criada pela migration V25).
+     * {@code uk_organizations_proposal_prefix}).
      */
     boolean existsByProposalPrefix(String proposalPrefix);
 
     /**
      * Verifica se já existe uma Organization com o prefixo de Contrato
      * informado. O prefixo é globalmente único (constraint
-     * {@code uk_organizations_contract_prefix} criada pela migration V29).
+     * {@code uk_organizations_contract_prefix}).
      */
     boolean existsByContractPrefix(String contractPrefix);
 

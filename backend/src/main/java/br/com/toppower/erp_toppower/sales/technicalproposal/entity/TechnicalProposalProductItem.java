@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 @Table(
         name = "technical_proposal_product_items",
         indexes = {
+                @Index(name = "idx_organization", columnList = "organization_id"),
                 @Index(name = "idx_tp_product_item_proposal", columnList = "technical_proposal_id")
         }
 )

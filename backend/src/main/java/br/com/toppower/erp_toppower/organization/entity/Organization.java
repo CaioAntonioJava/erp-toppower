@@ -10,6 +10,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -29,7 +30,11 @@ import java.io.Serializable;
  * Organization é a raiz do isolamento e não pertence a outra empresa.</p>
  */
 @Entity
-@Table(name = "organizations")
+@Table(name = "organizations",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_organizations_proposal_prefix", columnNames = "proposal_prefix"),
+                @UniqueConstraint(name = "uk_organizations_contract_prefix", columnNames = "contract_prefix")
+        })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -111,9 +116,7 @@ public class Organization extends BaseEntity implements Serializable {
      * como {@code <prefix>-<sequence 3 dígitos>-<year>} — sequência
      * gerada independentemente por Organization/ano.
      *
-     * <p>Obrigatório e único no sistema (constraint {@code UNIQUE} criada
-     * pela migration {@code V25}). Imutável no cadastro; pode ser
-     * alterado via PATCH (com validação de unicidade).</p>
+     * <p>Obrigatório e único no sistema. Pode ser alterado via PATCH.</p>
      */
     @UpperCase
     @Column(name = "proposal_prefix", nullable = false, length = 10)
@@ -126,10 +129,7 @@ public class Organization extends BaseEntity implements Serializable {
      * {@code <prefix>-<sequence 3 dígitos>-<year>} — sequência gerada
      * independentemente por Organization/ano.
      *
-     * <p>Obrigatório e único no sistema (constraint
-     * {@code uk_organizations_contract_prefix} criada pela migration
-     * {@code V29}). Imutável no cadastro; pode ser alterado via PATCH
-     * (com validação de unicidade).</p>
+     * <p>Obrigatório e único no sistema. Pode ser alterado via PATCH.</p>
      */
     @UpperCase
     @Column(name = "contract_prefix", nullable = false, length = 10)

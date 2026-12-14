@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,7 +38,10 @@ import java.math.BigDecimal;
  * venda ao cancelá-la, sem lógica duplicada no módulo de origem.</p>
  */
 @Entity
-@Table(name = "stock_movements")
+@Table(name = "stock_movements",
+        indexes = {
+                @Index(name = "idx_organization", columnList = "organization_id")
+        })
 @Getter
 @Setter
 @NoArgsConstructor

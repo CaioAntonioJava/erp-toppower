@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -37,7 +38,17 @@ import java.time.LocalDate;
  * </ul>
  */
 @Entity
-@Table(name = "boletos")
+@Table(name = "boletos",
+        indexes = {
+                @Index(name = "idx_boletos_status", columnList = "status"),
+                @Index(name = "idx_boletos_due_date", columnList = "due_date"),
+                @Index(name = "idx_boletos_organization_id", columnList = "organization_id"),
+                @Index(name = "idx_boletos_supplier_id", columnList = "supplier_id"),
+                @Index(name = "idx_boletos_contract_work", columnList = "contract_work_number"),
+                @Index(name = "idx_boletos_responsible_name", columnList = "responsible_name"),
+                @Index(name = "idx_boletos_invoice_number", columnList = "invoice_number"),
+                @Index(name = "idx_boletos_installment_plan_id", columnList = "installment_plan_id")
+        })
 @Getter
 @Setter
 @NoArgsConstructor

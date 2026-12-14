@@ -494,10 +494,8 @@ public class TechnicalProposalService {
     /**
      * Resolve o prefixo de Proposta Técnica da {@code Organization}
      * ativa ({@link OrganizationContext}). Lança exceção de negócio
-     * quando a Organization não tiver prefixo configurado (situação
-     * que não deve ocorrer com o cadastro obrigatório + migration V25,
-     * mas é tratada explicitamente para falhar de forma clara em vez
-     * de gerar um código inválido como "-001-2026").
+     * quando a organização não tiver prefixo configurado para evitar
+     * um código inválido como "-001-2026".
      */
     private String currentOrgProposalPrefix() {
         Long orgId = OrganizationContext.require();

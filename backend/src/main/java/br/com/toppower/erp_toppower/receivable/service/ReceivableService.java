@@ -647,7 +647,7 @@ public class ReceivableService {
         r.setCompanyId(contract.getCompanyId());
         r.setContractId(contract.getId());
         r.setContractCode(contract.formattedCode());
-        // Contrato pode ter paymentCondition (V24) ou não — fallback 30 dias.
+        // Se o contrato não informar a condição de pagamento, aplica 30 dias.
         PaymentCondition condition = contract.getPaymentCondition();
         r.setPaymentCondition(condition);
         LocalDate base = LocalDate.now();

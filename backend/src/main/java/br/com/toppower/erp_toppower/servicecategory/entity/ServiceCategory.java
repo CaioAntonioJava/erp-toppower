@@ -9,6 +9,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -26,7 +27,10 @@ import lombok.Setter;
  * cuja coluna {@code name} tem length 100.</p>
  */
 @Entity
-@Table(name = "categories")
+@Table(name = "categories",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_categories_name",
+                columnNames = "name"))
 @Getter
 @Setter
 @NoArgsConstructor
