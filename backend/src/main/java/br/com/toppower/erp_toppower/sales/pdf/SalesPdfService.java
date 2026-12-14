@@ -40,7 +40,7 @@ import java.util.Map;
  *
  * <p>Esta classe NÃO conhece cada tipo de documento — ela apenas
  * recebe um nome de template e o modelo pronto. As classes de
- * documento (Cotação, Proposta, Pedido) decidem o que vai no modelo.</p>
+ * documento (cotação, proposta, pedido e contrato) decidem o que vai no modelo.</p>
  */
 @Service
 public class SalesPdfService {
@@ -88,7 +88,8 @@ public class SalesPdfService {
         //      estoura o SAXParser com "The entity 'nbsp' was
         //      referenced, but not declared". Substituímos pelas formas
         //      numéricas (&#160;) que o XML aceita sem precisar de DTD.
-        xhtml = xhtml.replaceAll("(?i)<br(\\s[^>]*)?>", "<br$1/>");
+        // Preserva quebras já fechadas, inclusive a variante com espaço <br />.
+        xhtml = xhtml.replaceAll("(?i)<br(\\s[^>]*)?(?<!/)>", "<br$1/>");
         xhtml = xhtml
                 .replace("&nbsp;", "&#160;")
                 .replace("&copy;", "&#169;")
@@ -104,7 +105,9 @@ public class SalesPdfService {
                 .replace("&ldquo;", "&#8220;")
                 .replace("&rdquo;", "&#8221;")
                 .replace("&bull;", "&#8226;")
-                .replace("&middot;", "&#183;");
+                .replace("&middot;", "&#183;")
+                // Campos de texto simples e do editor podem coexistir no mesmo PDF.
+                .replaceAll("&(?!amp;|lt;|gt;|quot;|apos;|#[0-9]+;|#x[0-9a-fA-F]+;)", "&amp;");
 
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();

@@ -1,0 +1,47 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+  <div th:fragment="totais(doc, tecnica)" class="resumo">
+    <table class="totais">
+      <tr th:if="${tecnica and doc.servicesSubtotal != null and doc.servicesSubtotal.signum() != 0}">
+        <td>Subtotal de serviços</td>
+        <td class="valor" th:text="${#numbers.formatCurrency(doc.servicesSubtotal)}"></td>
+      </tr>
+      <tr th:if="${tecnica and doc.productsSubtotal != null and doc.productsSubtotal.signum() != 0}">
+        <td>Subtotal de produtos</td>
+        <td class="valor" th:text="${#numbers.formatCurrency(doc.productsSubtotal)}"></td>
+      </tr>
+      <tr th:if="${!tecnica or (doc.subtotal != null and doc.subtotal.signum() != 0
+                   and doc.subtotal != doc.servicesSubtotal and doc.subtotal != doc.productsSubtotal)}">
+        <td>Subtotal</td>
+        <td class="valor" th:text="${#numbers.formatCurrency(doc.subtotal)}"></td>
+      </tr>
+      <tr th:if="${doc.globalDiscountValue != null and doc.globalDiscountValue.signum() != 0}">
+        <td>Desconto
+          <span th:if="${doc.discountType?.name() == 'PERCENT' and doc.discount != null}"
+                th:text="|(${#numbers.formatDecimal(doc.discount, 1, 2, 'COMMA')}%)|"></span>
+        </td>
+        <td class="valor" th:text="|- ${#numbers.formatCurrency(doc.globalDiscountValue)}|"></td>
+      </tr>
+      <tr th:if="${doc.freightValue != null}">
+        <td>Frete</td>
+        <td class="valor" th:text="${#numbers.formatCurrency(doc.freightValue)}"></td>
+      </tr>
+      <tr class="total">
+        <td>Total</td>
+        <td class="valor" th:text="${#numbers.formatCurrency(doc.total)}"></td>
+      </tr>
+    </table>
+  </div>
+
+  <table th:fragment="assinaturas(papel1, nome1, papel2, nome2)" class="assinaturas">
+    <tr>
+      <td>
+        <div class="rotulo" th:text="${papel1}"></div>
+        <div th:text="${nome1}"></div>
+      </td>
+      <td>
+        <div class="rotulo" th:text="${papel2}"></div>
+        <div th:text="${nome2}"></div>
+      </td>
+    </tr>
+  </table>
+</th:block>
