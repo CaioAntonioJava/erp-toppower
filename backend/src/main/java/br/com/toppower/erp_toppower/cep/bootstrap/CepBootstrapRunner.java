@@ -25,15 +25,15 @@ import org.springframework.stereotype.Component;
  *   <li>Roda após o {@code BootstrapRunner} ({@link Order}(20)), pois
  *       a tabela {@code ceps} é global e independe do bootstrap de admin.</li>
  *   <li>Se a tabela já tiver registros, é no-op (não reimporta).</li>
- *   <li>Se a tabela estiver vazia e {@code app.cep.import.auto=true}
- *       (default), dispara {@link CepImportService#importFromCsv(boolean)}
+ *   <li>Se a tabela estiver vazia e {@code app.cep.import.auto=true},
+ *       dispara {@link CepImportService#importFromCsv(boolean)}
  *       com {@code force=false}.</li>
  *   <li>Em caso de falha (CSV ausente, erro de IO), apenas loga warning
  *       e segue — não impede o boot. O admin pode importar manualmente
  *       depois via endpoint.</li>
  * </ul>
  *
- * <p>Desabilitar via {@code CEP_AUTO_IMPORT=false} no ambiente.</p>
+ * <p>Habilitar via {@code CEP_AUTO_IMPORT=true} no ambiente.</p>
  */
 @Component
 @Order(20)
@@ -44,7 +44,7 @@ public class CepBootstrapRunner implements CommandLineRunner {
     private final CepRepository cepRepository;
     private final CepImportService cepImportService;
 
-    @Value("${app.cep.import.auto:true}")
+    @Value("${app.cep.import.auto:false}")
     private boolean autoImport;
 
     public CepBootstrapRunner(CepRepository cepRepository, CepImportService cepImportService) {
