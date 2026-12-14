@@ -87,7 +87,7 @@ O Hibernate cria as tabelas, os índices e as restrições das entidades. Em seg
 
 O bootstrap cria o administrador global `admin@toppower.com.br` e o gerente `caio@toppower.com.br`, com acesso às duas empresas. Os demais cadastros e lançamentos começam vazios. Para criar os usuários por outro processo, defina `APP_BOOTSTRAP_ENABLED=false`.
 
-A consulta de endereços por CEP depende de uma carga opcional. Para habilitá-la, configure `CEP_AUTO_IMPORT=true` antes de iniciar o backend ou faça a importação como administrador em `POST /api/v1/ceps/import`.
+Quando a tabela de CEPs está vazia, o backend importa automaticamente a base de referência incluída no projeto. O preenchimento de endereços fica disponível ao fim da carga. Para conferir o total, use `GET /api/v1/ceps/count` como administrador. Para optar pela carga manual, defina `CEP_AUTO_IMPORT=false` e use `POST /api/v1/ceps/import` como administrador.
 
 ### 3. Acessar
 
@@ -145,7 +145,7 @@ Ambos sobrevivem a `docker compose down`. Só são apagados com `docker compose 
 | `APP_BOOTSTRAP_ADMIN_PASSWORD` | — | Senha obrigatória para criar o administrador inicial |
 | `APP_BOOTSTRAP_MANAGER_EMAIL` | `caio@toppower.com.br` | E-mail do gerente inicial |
 | `APP_BOOTSTRAP_MANAGER_PASSWORD` | — | Senha obrigatória para criar o gerente inicial |
-| `CEP_AUTO_IMPORT` | `false` | Importa os CEPs na inicialização se a tabela estiver vazia |
+| `CEP_AUTO_IMPORT` | `true` | Importa os CEPs na inicialização se a tabela estiver vazia |
 
 ## Estrutura dos arquivos Docker
 
