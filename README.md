@@ -66,9 +66,10 @@ Edite o `.env` e preencha:
 DB_PASSWORD=<uma-senha-forte>
 JWT_SECRET=<secret-gerado-com-openssl-rand-base64-48>
 APP_BOOTSTRAP_ADMIN_PASSWORD=<uma-senha-exclusiva-para-o-administrador>
+APP_BOOTSTRAP_MANAGER_PASSWORD=<uma-senha-exclusiva-para-o-gerente>
 ```
 
-`APP_BOOTSTRAP_ADMIN_PASSWORD` é necessária quando o bootstrap está ativo e a tabela de usuários está vazia. Em instalações existentes, a senha do administrador é gerenciada pelo cadastro de usuários. Troque a senha no ERP se a conta ainda usar a antiga senha padrão.
+Na primeira inicialização com a tabela de usuários vazia, defina as duas senhas com pelo menos 8 caracteres cada. Depois, gerencie as senhas no ERP. Reiniciar a aplicação preserva as credenciais e os vínculos existentes.
 
 > ⚠️ O `.env` está no `.gitignore` e **não** deve ser commitado (contém segredos).
 
@@ -79,6 +80,12 @@ docker compose up -d --build
 ```
 
 Na primeira vez o Docker baixa as imagens base, compila o backend (Maven) e o frontend (Vite) dentro dos containers, e sobe os 3 serviços. O MySQL sobe primeiro; o backend aguarda o banco ficar saudável antes de iniciar.
+
+### Banco inicial
+
+O Hibernate cria as tabelas, os índices e as restrições das entidades. Em seguida, o Spring executa `V1__organizacoes_iniciais.sql`, que cadastra a Top Power Engenharia e a Top Power Materiais por CNPJ. O script preserva os cadastros existentes e pode ser executado novamente.
+
+O bootstrap cria o administrador global `admin@toppower.com.br` e o gerente `caio@toppower.com.br`, com acesso às duas empresas. Os demais cadastros e lançamentos começam vazios. Para criar os usuários por outro processo, defina `APP_BOOTSTRAP_ENABLED=false`.
 
 > O primeiro boot do backend demora ~1-2 min a mais porque ele auto-importa a base de CEPs (~850k registros) embarcada no JAR.
 
@@ -133,9 +140,11 @@ Ambos sobrevivem a `docker compose down`. Só são apagados com `docker compose 
 | `DB_PASSWORD` | — | Senha do root do MySQL |
 | `JWT_SECRET` | — | Secret para assinar tokens JWT |
 | `JWT_EXPIRATION_HOURS` | `24` | Validade do token JWT |
-| `APP_BOOTSTRAP_ENABLED` | `true` | Inicializa organizações e administrador em tabelas vazias |
+| `APP_BOOTSTRAP_ENABLED` | `true` | Cria as contas iniciais quando a tabela de usuários está vazia |
 | `APP_BOOTSTRAP_ADMIN_EMAIL` | `admin@toppower.com.br` | E-mail do administrador inicial |
 | `APP_BOOTSTRAP_ADMIN_PASSWORD` | — | Senha obrigatória para criar o administrador inicial |
+| `APP_BOOTSTRAP_MANAGER_EMAIL` | `caio@toppower.com.br` | E-mail do gerente inicial |
+| `APP_BOOTSTRAP_MANAGER_PASSWORD` | — | Senha obrigatória para criar o gerente inicial |
 | `CEP_AUTO_IMPORT` | `true` | Auto-importa a base de CEPs no boot se a tabela estiver vazia |
 
 ## Estrutura dos arquivos Docker

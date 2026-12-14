@@ -2,7 +2,7 @@
 # ERP TopPower — orquestração completa (bd + backend + frontend)
 # Uso:
 #   1) copie .env.example -> .env  e ajuste as senhas/secrets
-#   2) defina APP_BOOTSTRAP_ADMIN_PASSWORD ao inicializar uma base nova
+#   2) defina as senhas iniciais do administrador e do gerente no .env
 #   3) docker compose up -d --build
 # Acesse:
 #   - Frontend:  http://localhost:8080
@@ -56,6 +56,8 @@ services:
       APP_BOOTSTRAP_ENABLED: ${APP_BOOTSTRAP_ENABLED:-true}
       APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-admin@toppower.com.br}
       APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
+      APP_BOOTSTRAP_MANAGER_EMAIL: ${APP_BOOTSTRAP_MANAGER_EMAIL:-caio@toppower.com.br}
+      APP_BOOTSTRAP_MANAGER_PASSWORD: ${APP_BOOTSTRAP_MANAGER_PASSWORD:-}
       # Uploads de logos
       APP_UPLOADS_DIR: /app/uploads
     ports:
