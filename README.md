@@ -63,7 +63,9 @@ cp .env.example .env
 Edite o `.env` e preencha:
 
 ```env
-DB_PASSWORD=<uma-senha-forte>
+DB_ROOT_PASSWORD=<senha-administrativa-do-mysql>
+DB_USERNAME=erp_app
+DB_PASSWORD=<senha-exclusiva-da-aplicacao>
 JWT_SECRET=<secret-gerado-com-openssl-rand-base64-48>
 APP_BOOTSTRAP_ADMIN_PASSWORD=<uma-senha-exclusiva-para-o-administrador>
 APP_BOOTSTRAP_MANAGER_PASSWORD=<uma-senha-exclusiva-para-o-gerente>
@@ -72,6 +74,18 @@ APP_BOOTSTRAP_MANAGER_PASSWORD=<uma-senha-exclusiva-para-o-gerente>
 Na primeira inicialização com a tabela de usuários vazia, defina as duas senhas com pelo menos 8 caracteres cada. Depois, gerencie as senhas no ERP. Reiniciar a aplicação preserva as credenciais e os vínculos existentes.
 
 > ⚠️ O `.env` está no `.gitignore` e **não** deve ser commitado (contém segredos).
+
+### Atualização de volumes MySQL existentes
+
+O MySQL cria o usuário do ERP automaticamente apenas em volumes novos. Para atualizar um volume antigo que usava `root`, faça backup, mantenha a senha administrativa anterior em `DB_ROOT_PASSWORD` e reserve `DB_PASSWORD` para a nova conta. Se o serviço estiver parado, inicie apenas o banco com `docker compose up -d db`. Antes de subir o backend, abra o cliente administrativo com `docker compose exec db mysql -u root -p` e execute o SQL abaixo uma vez, adaptando o banco se necessário.
+
+```sql
+CREATE USER 'erp_app'@'%' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP
+ON `erp-toppower-api`.* TO 'erp_app'@'%';
+```
+
+Guarde a senha gerada em `DB_PASSWORD` no arquivo local, entre aspas simples para impedir interpolação pelo Compose. Se a conta já existir, confira as permissões e use a senha cadastrada. O Hibernate ainda atualiza o esquema na inicialização, por isso a aplicação precisa de permissões de DDL apenas nesse banco. Em desenvolvimento sem Docker, configure o mesmo usuário em `backend/.env`. Preserve o volume existente.
 
 ### 2. Subir o projeto
 
@@ -96,6 +110,26 @@ Quando a tabela de CEPs está vazia, o backend importa automaticamente a base de
 | Aplicação (frontend) | http://localhost:8080 |
 | Swagger UI (API) | http://localhost:8081/swagger-ui.html |
 | OpenAPI JSON | http://localhost:8081/v3/api-docs |
+
+## Pagamentos, estornos e estoque
+
+O registro de pagamentos aceita `chaveOperacao` (UUID). Reutilize a chave ao reenviar a mesma operação na mesma conta. Uma chave com dados diferentes gera conflito. O estorno pela rota DELETE de pagamentos aceita o corpo JSON `{"motivo":"Lançamento incorreto"}`. O histórico mantém o pagamento, o autor e os dados do estorno. Saldos, fluxo de caixa e relatórios desconsideram pagamentos estornados. Comprovantes permanecem vinculados ao lançamento original.
+
+Antes da atualização, confira se há mais de um estorno para uma única saída de estoque. Caso a consulta retorne linhas, concilie esses registros antes de aplicar o índice de unicidade. Não apague o histórico.
+
+```sql
+SELECT reversal_of_id, COUNT(*) AS quantidade
+FROM stock_movements
+WHERE reversal_of_id IS NOT NULL
+GROUP BY reversal_of_id
+HAVING COUNT(*) > 1;
+```
+
+O Hibernate adiciona as colunas opcionais ao iniciar. Lançamentos antigos sem data de estorno continuam válidos. Arquivos antigos sem nome gravado no banco são localizados pelo ID somente se houver uma correspondência única. Estornos e duplicidades anteriores à atualização exigem conferência dos registros e backups.
+
+### Testes de concorrência
+
+Use um MySQL 8 local descartável com o schema `erp_toppower_teste`. Defina no ambiente do processo `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_NAME=erp_toppower_teste`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_BOOTSTRAP_ENABLED=false` e `CEP_AUTO_IMPORT=false`. Em `backend/`, execute `./mvnw test` (Windows `.\mvnw.cmd test`). A suíte `ConcorrenciaMySqlTest` só roda com esse nome de banco e confirma transações reais. Use um banco vazio para cada execução.
 
 ## Comandos úteis
 
@@ -128,7 +162,7 @@ docker compose restart backend
 ## Persistência
 
 - `mysql_data` — banco de dados (volume nomeado)
-- `backend_uploads` — logos das Organizations em `/app/uploads` (volume nomeado)
+- `backend_uploads` — logos, anexos e comprovantes em `/app/uploads` (volume nomeado)
 
 Ambos sobrevivem a `docker compose down`. Só são apagados com `docker compose down -v`.
 
@@ -137,7 +171,9 @@ Ambos sobrevivem a `docker compose down`. Só são apagados com `docker compose 
 | Variável | Default | Descrição |
 |----------|---------|-----------|
 | `DB_NAME` | `erp-toppower-api` | Nome do banco |
-| `DB_PASSWORD` | — | Senha do root do MySQL |
+| `DB_ROOT_PASSWORD` | — | Senha administrativa, exclusiva do serviço MySQL |
+| `DB_USERNAME` | `erp_app` | Usuário do ERP, restrito ao banco da aplicação |
+| `DB_PASSWORD` | — | Senha do usuário da aplicação |
 | `JWT_SECRET` | — | Secret para assinar tokens JWT |
 | `JWT_EXPIRATION_HOURS` | `24` | Validade do token JWT |
 | `APP_BOOTSTRAP_ENABLED` | `true` | Cria as contas iniciais quando a tabela de usuários está vazia |
