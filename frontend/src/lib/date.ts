@@ -5,10 +5,15 @@
  * `BoletosListPage`: `todayIso`, `addDaysIso`, `firstOfMonthIso`,
  * `firstOfPrevMonthIso`, `lastOfPrevMonthIso`.
  *
- * Todas as operações usam componentes locais (`getFullYear`/`toLocaleDateString
- * com pt-BR`) — nunca `toISOString()`, que converte para UTC e desloca o dia
- * em fusos negativos (ex.: entre 21h e 24h de UTC-3 o "hoje" viraria amanhã).
+ * O dia de referência segue o relógio do ERP. Depois disso, trabalhamos
+ * apenas com componentes de calendário, sem converter datas para UTC.
  */
+const calendario = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
 
 /** Formata um Date no fuso local como ISO (yyyy-MM-dd). */
 function toIso(d: Date): string {
@@ -26,14 +31,14 @@ function fromIso(iso: string): Date {
  * Retorna hoje no formato ISO (yyyy-MM-dd).
  */
 export function todayIso(): string {
-  return toIso(new Date())
+  return calendario.format(new Date())
 }
 
 /**
  * Retorna (hoje + dias) no formato ISO (yyyy-MM-dd). Dias negativos = passado.
  */
 export function addDaysIso(days: number): string {
-  const d = new Date()
+  const d = fromIso(todayIso())
   d.setDate(d.getDate() + days)
   return toIso(d)
 }
@@ -52,7 +57,7 @@ export function addDaysToIso(iso: string, days: number): string {
  * Primeiro dia do mês atual no formato ISO.
  */
 export function firstOfMonthIso(): string {
-  const now = new Date()
+  const now = fromIso(todayIso())
   return toIso(new Date(now.getFullYear(), now.getMonth(), 1))
 }
 
@@ -60,7 +65,7 @@ export function firstOfMonthIso(): string {
  * Primeiro dia do mês anterior no formato ISO.
  */
 export function firstOfPrevMonthIso(): string {
-  const now = new Date()
+  const now = fromIso(todayIso())
   return toIso(new Date(now.getFullYear(), now.getMonth() - 1, 1))
 }
 
@@ -68,6 +73,6 @@ export function firstOfPrevMonthIso(): string {
  * Último dia do mês anterior no formato ISO.
  */
 export function lastOfPrevMonthIso(): string {
-  const now = new Date()
+  const now = fromIso(todayIso())
   return toIso(new Date(now.getFullYear(), now.getMonth(), 0))
 }
