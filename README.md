@@ -28,39 +28,117 @@ no cadastro de usuários (admins têm tudo):
   RECEBIDO/MATERIAL/COMBUSTIVEL/REFEIÇÃO/PEDÁGIO/TERCEIROS/OUTROS/SALÁRIOS)
 - **Administração**: usuários, organizações (empresas emissoras para os PDFs)
 
-## Desenvolvimento local (sem Docker)
+## Dependências para executar o ERP
 
-Requisitos: Java 17, MySQL 8 local e Node 20+. Convenções detalhadas em
-[`AGENTS.md`](AGENTS.md).
+Escolha **[Docker](#rodando-com-docker)** para subir os três serviços juntos ou **[desenvolvimento local](#desenvolvimento-local-sem-docker)** para executar o backend e o frontend em terminais separados.
+
+| Ferramenta | Com Docker | Sem Docker |
+|---|---|---|
+| Git | Para clonar o repositório | Para clonar o repositório |
+| Docker Desktop ou Docker Engine com Compose v2 | Obrigatório, com suporte a contêineres Linux | Dispensável |
+| JDK 17 | Incluído na imagem de build | Obrigatório, com `java` e `javac` no PATH |
+| Maven 3.9 | Incluído na imagem de build | O wrapper do projeto baixa o Maven 3.9.16 |
+| MySQL Server 8.0 | Serviço `db` do Compose | Servidor em execução e cliente `mysql` para os comandos abaixo |
+| Node.js e npm | Imagem Node 20 Alpine | Recomendado Node 24 com npm. Testado com Node 24.19.0 e npm 11.17.0 |
+| nginx | Incluído na imagem do frontend | O Vite serve o frontend em desenvolvimento |
+
+Para usar o conjunto de ferramentas do frontend, incluindo jsdom e jest-dom, escolha Node 22.13+ da série 22 ou Node 24. O Dockerfile usa Node 20 para compilar a interface e não executa a suíte de testes. Na primeira instalação, tenha acesso à internet para baixar as dependências do Maven Central e do npm e, com Docker, as imagens do Docker Hub. Use um navegador atualizado para acessar o ERP.
+
+### Bibliotecas instaladas automaticamente
+
+O [pom.xml](backend/pom.xml) define as dependências Java. O [package.json](frontend/package.json) e o [package-lock.json](frontend/package-lock.json) definem as dependências JavaScript e suas versões exatas. Use os comandos de instalação abaixo para incluir também as dependências transitivas.
+
+| Função | Bibliotecas e ferramentas |
+|---|---|
+| API e persistência | Spring Boot 4.1.0, Spring MVC, Spring Data JPA, Hibernate, Validation, MySQL Connector/J |
+| Autenticação e documentação | Spring Security, JJWT 0.12.6 (API, implementação e Jackson), SpringDoc OpenAPI com Swagger UI 2.8.0 |
+| PDFs e arquivos | Thymeleaf, OpenHTMLtoPDF 1.0.10 (Core e PDFBox), Apache Commons IO 2.16.1, Jackson XML |
+| Desenvolvimento e testes Java | Lombok, Spring Boot DevTools, starters de teste JPA e Web MVC, JUnit e Mockito |
+| Interface | React e React DOM 19, React Router DOM 7, Axios, Lucide React, Tailwind CSS 4 |
+| Compilação e tipos | Vite 8, plugins de React e Tailwind para Vite, TypeScript 6, tipos de Node, React e React DOM |
+| Testes e lint do frontend | Vitest 4, jsdom 29, Testing Library React, jest-dom e oxlint |
+
+A [base de CEPs](backend/src/main/resources/cep/ceps_brasil.csv) acompanha o projeto. A geração de PDFs roda no backend. Ambos funcionam sem contratar serviços externos.
+
+### Obter o código
 
 ```bash
-# Backend (a partir de backend/, com MySQL configurado e backend/.env)
-./mvnw spring-boot:run      # http://localhost:8081 (Swagger: /swagger-ui.html)
-./mvnw test                 # testes unitários
-
-# Frontend (a partir de frontend/)
-npm ci
-npm run dev                 # http://localhost:5173 (proxy /api -> :8081)
-npm test                    # Vitest + Testing Library
-npm run lint                # oxlint
-npm run build               # tsc -b && vite build -> dist/
+git clone --branch feat/cash-flow https://github.com/CaioAntonioJava/erp-toppower.git
+cd erp-toppower
 ```
+
+### Gerar o segredo JWT
+
+Gere um segredo exclusivo e copie o resultado para `JWT_SECRET` no arquivo de ambiente da opção escolhida. No PowerShell, use o exemplo em [.env.example](.env.example). Em sistemas com OpenSSL, execute `openssl rand -base64 48`. Com Node instalado, também é possível usar o comando abaixo.
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
+```
+
+## Desenvolvimento local (sem Docker)
+
+### 1. Preparar o banco
+
+Confirme as versões com `java -version`, `javac -version`, `node -v`, `npm -v` e `mysql --version`. Se necessário, configure `JAVA_HOME` para a pasta do JDK 17. Inicie o MySQL na porta 3306. Para uma instalação nova, entre com `mysql -u root -p` e execute uma vez:
+
+```sql
+CREATE DATABASE `erp-toppower-api` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'erp_app'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP
+ON `erp-toppower-api`.* TO 'erp_app'@'localhost';
+```
+
+Guarde a senha retornada pelo MySQL. Se o banco e a conta já existirem, confira as permissões e use a senha cadastrada.
+
+### 2. Configurar e iniciar a API
+
+Na raiz, copie [backend/.env.example](backend/.env.example) para `backend/.env` com `cp backend/.env.example backend/.env` ou `Copy-Item backend/.env.example backend/.env` no PowerShell. Preencha os campos abaixo, substituindo os valores entre sinais de menor e maior. O Spring lê esse arquivo como propriedades Java, sem aspas em volta dos valores.
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=erp-toppower-api
+DB_USERNAME=erp_app
+DB_PASSWORD=<senha-gerada-pelo-mysql>
+JWT_SECRET=<segredo-gerado>
+APP_BOOTSTRAP_ADMIN_PASSWORD=<senha-exclusiva-de-pelo-menos-8-caracteres>
+APP_BOOTSTRAP_MANAGER_PASSWORD=<outra-senha-de-pelo-menos-8-caracteres>
+```
+
+No primeiro terminal, entre em `backend/` e execute o comando do seu sistema. Mantenha o processo aberto.
+
+| Sistema | Iniciar API | Testar | Gerar JAR |
+|---|---|---|---|
+| Windows PowerShell | `.\mvnw.cmd spring-boot:run` | `.\mvnw.cmd test` | `.\mvnw.cmd package` |
+| Linux e macOS | `sh ./mvnw spring-boot:run` | `sh ./mvnw test` | `sh ./mvnw package` |
+
+A API escuta em [localhost:8081](http://localhost:8081/swagger-ui.html). A primeira inicialização cria o esquema e pode demorar durante a importação dos CEPs. Os testes de integração usam MySQL. Consulte [Testes de concorrência](#testes-de-concorrência) antes de rodar a suíte ou empacotar o JAR com testes.
+
+### 3. Iniciar a interface
+
+Em outro terminal, a partir da raiz:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Abra [localhost:5173](http://localhost:5173) e entre com `admin@toppower.com.br` e a senha inicial configurada. Deixe `VITE_API_URL` vazia para o Vite encaminhar `/api` ao backend em `localhost:8081`. Para verificar o frontend, execute `npm run lint`, `npm test` e `npm run build` dentro de `frontend/`.
 
 ## Rodando com Docker
 
-Pré-requisito: **Docker Desktop** instalado e em execução.
+Verifique se o Docker está em execução com `docker info` e confirme a instalação do Compose com `docker compose version`. Reserve as portas 8080 e 8081.
 
-### 1. Clonar e configurar
+### 1. Configurar o ambiente
+
+Após [obter o código](#obter-o-código), execute na raiz do projeto:
 
 ```bash
-git clone https://github.com/CaioAntonioJava/erp-toppower.git
-cd erp-toppower
-
-# Criar o arquivo de variáveis a partir do template
 cp .env.example .env
 ```
 
-Edite o `.env` e preencha:
+No PowerShell, use `Copy-Item .env.example .env`. O Compose lê o `.env` da raiz. Preencha os campos abaixo com senhas distintas e o segredo JWT gerado anteriormente.
 
 ```env
 DB_ROOT_PASSWORD=<senha-administrativa-do-mysql>
@@ -90,7 +168,9 @@ Guarde a senha gerada em `DB_PASSWORD` no arquivo local, entre aspas simples par
 ### 2. Subir o projeto
 
 ```bash
+docker compose config --quiet
 docker compose up -d --build
+docker compose ps
 ```
 
 Na primeira vez o Docker baixa as imagens base, compila o backend (Maven) e o frontend (Vite) dentro dos containers, e sobe os 3 serviços. O MySQL sobe primeiro; o backend aguarda o banco ficar saudável antes de iniciar.
@@ -129,7 +209,7 @@ O Hibernate adiciona as colunas opcionais ao iniciar. Lançamentos antigos sem d
 
 ### Testes de concorrência
 
-Use um MySQL 8 local descartável com o schema `erp_toppower_teste`. Defina no ambiente do processo `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_NAME=erp_toppower_teste`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_BOOTSTRAP_ENABLED=false` e `CEP_AUTO_IMPORT=false`. Em `backend/`, execute `./mvnw test` (Windows `.\mvnw.cmd test`). A suíte `ConcorrenciaMySqlTest` só roda com esse nome de banco e confirma transações reais. Use um banco vazio para cada execução.
+Use um MySQL 8 local descartável com o schema `erp_toppower_teste`. Defina no ambiente do processo `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_NAME=erp_toppower_teste`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `APP_BOOTSTRAP_ENABLED=false` e `CEP_AUTO_IMPORT=false`. Em `backend/`, execute `sh ./mvnw test` (Windows `.\mvnw.cmd test`). A suíte `ConcorrenciaMySqlTest` só roda com esse nome de banco e confirma transações reais. Use um banco vazio para cada execução.
 
 ## Comandos úteis
 
