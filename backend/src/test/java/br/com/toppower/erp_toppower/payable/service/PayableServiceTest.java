@@ -129,7 +129,7 @@ class PayableServiceTest {
         PayablePayment pay = payment(900L, 10L, 100L, "500.00", "2026-01-10");
         Boleto b = boleto(7L, true, "2026-01-10");
 
-        when(repository.findById(10L)).thenReturn(Optional.of(p));
+        when(repository.findForUpdateById(10L)).thenReturn(Optional.of(p));
         when(paymentRepository.findByIdAndPayableId(900L, 10L)).thenReturn(Optional.of(pay));
         when(installmentRepository.findById(100L)).thenReturn(Optional.of(inst));
         when(installmentRepository.findByPayableIdOrderByInstallmentNumberAsc(10L))
@@ -137,7 +137,7 @@ class PayableServiceTest {
         when(boletoRepository.findById(7L)).thenReturn(Optional.of(b));
         when(repository.save(p)).thenReturn(p);
 
-        service.removePayment(10L, 900L);
+        service.removePayment(10L, 900L, "operador", "Erro de lançamento");
 
         // Conta e parcela voltam para ABERTO (saldo devedor restaurado).
         assertEquals(PayableStatus.ABERTO, p.getStatus());
@@ -152,14 +152,14 @@ class PayableServiceTest {
         PayableInstallment inst = installment(110L, 11L, "300.00", PayableStatus.PAGO);
         PayablePayment pay = payment(910L, 11L, 110L, "300.00", "2026-02-01");
 
-        when(repository.findById(11L)).thenReturn(Optional.of(p));
+        when(repository.findForUpdateById(11L)).thenReturn(Optional.of(p));
         when(paymentRepository.findByIdAndPayableId(910L, 11L)).thenReturn(Optional.of(pay));
         when(installmentRepository.findById(110L)).thenReturn(Optional.of(inst));
         when(installmentRepository.findByPayableIdOrderByInstallmentNumberAsc(11L))
                 .thenReturn(List.of(inst));
         when(repository.save(p)).thenReturn(p);
 
-        service.removePayment(11L, 910L);
+        service.removePayment(11L, 910L, "operador", "Erro de lançamento");
 
         verify(boletoRepository, never()).findById(any());
         verify(boletoRepository, never()).save(any());
@@ -177,10 +177,10 @@ class PayableServiceTest {
         PayablePaymentRequest request =
                 new PayablePaymentRequest(new BigDecimal("300.00"), LocalDate.parse("2026-01-15"), "TED");
 
-        when(repository.findById(20L)).thenReturn(Optional.of(p));
+        when(repository.findForUpdateById(20L)).thenReturn(Optional.of(p));
         when(installmentRepository.findByIdAndPayableId(200L, 20L)).thenReturn(Optional.of(inst));
         when(paymentRepository.sumAmountByInstallmentId(200L)).thenReturn(new BigDecimal("300.00"));
-        when(paymentRepository.findByInstallmentIdOrderByPaymentDateAsc(200L))
+        when(paymentRepository.findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(200L))
                 .thenReturn(List.of(payment(950L, 20L, 200L, "300.00", "2026-01-15")));
         when(paymentRepository.sumAmountByPayableId(20L)).thenReturn(new BigDecimal("300.00"));
         when(installmentRepository.findByPayableIdOrderByInstallmentNumberAsc(20L))
@@ -205,10 +205,10 @@ class PayableServiceTest {
         PayablePaymentRequest request =
                 new PayablePaymentRequest(new BigDecimal("100.00"), LocalDate.parse("2026-01-15"), "TED");
 
-        when(repository.findById(20L)).thenReturn(Optional.of(p));
+        when(repository.findForUpdateById(20L)).thenReturn(Optional.of(p));
         when(installmentRepository.findByIdAndPayableId(200L, 20L)).thenReturn(Optional.of(inst));
         when(paymentRepository.sumAmountByInstallmentId(200L)).thenReturn(new BigDecimal("100.00"));
-        when(paymentRepository.findByInstallmentIdOrderByPaymentDateAsc(200L))
+        when(paymentRepository.findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(200L))
                 .thenReturn(List.of(payment(950L, 20L, 200L, "100.00", "2026-01-15")));
         when(paymentRepository.sumAmountByPayableId(20L)).thenReturn(new BigDecimal("100.00"));
         when(installmentRepository.findByPayableIdOrderByInstallmentNumberAsc(20L))

@@ -183,7 +183,7 @@ public class PayableService {
 
     @Transactional
     public PayableResponse update(Long id, PayableUpdateRequest request) {
-        Payable p = repository.findById(id)
+        Payable p = repository.findForUpdateById(id)
                 .orElseThrow(() -> new PayableNotFoundException(id));
         if (p.getStatus() == PayableStatus.PAGO) {
             throw PayableBusinessException.cannotModifyPaid();
@@ -203,7 +203,7 @@ public class PayableService {
      */
     @Transactional
     public void cancel(Long id) {
-        Payable p = repository.findById(id)
+        Payable p = repository.findForUpdateById(id)
                 .orElseThrow(() -> new PayableNotFoundException(id));
         if (p.getStatus() == PayableStatus.PAGO) {
             throw PayableBusinessException.cannotModifyPaid();
@@ -231,7 +231,7 @@ public class PayableService {
      */
     @Transactional
     public PayableResponse activate(Long id) {
-        Payable p = repository.findById(id)
+        Payable p = repository.findForUpdateById(id)
                 .orElseThrow(() -> new PayableNotFoundException(id));
         if (p.getStatus() != PayableStatus.CANCELADO) {
             throw new PayableBusinessException(
@@ -268,8 +268,22 @@ public class PayableService {
     public PayableResponse registerPayment(Long payableId,
                                             Long installmentId,
                                             PayablePaymentRequest request) {
-        Payable p = repository.findById(payableId)
+        Payable p = repository.findForUpdateById(payableId)
                 .orElseThrow(() -> new PayableNotFoundException(payableId));
+        // A conta já está bloqueada. Repetições retornam o estado atual, mesmo após a quitação.
+        String chave = request.chaveOperacao() == null ? null : request.chaveOperacao().toString();
+        if (chave != null) {
+            var anterior = paymentRepository.findByPayableIdAndChaveOperacao(payableId, chave);
+            if (anterior.isPresent()) {
+                var pago = anterior.get();
+                if (!installmentId.equals(pago.getInstallmentId()) || request.amount().compareTo(pago.getAmount()) != 0
+                        || !request.paymentDate().equals(pago.getPaymentDate())
+                        || !java.util.Objects.equals(request.notes(), pago.getNotes())) {
+                    throw new PayableBusinessException("Chave já utilizada em outro pagamento.");
+                }
+                return toResponseWithDetails(p);
+            }
+        }
         if (p.getStatus() != PayableStatus.ABERTO) {
             throw PayableBusinessException.installmentNotOpenForPayment();
         }
@@ -287,6 +301,7 @@ public class PayableService {
         }
 
         PayablePayment payment = PayableMapper.toPaymentEntity(payableId, installmentId, request);
+        payment.setChaveOperacao(chave);
         paymentRepository.save(payment);
 
         recomputeInstallmentState(inst);
@@ -298,22 +313,25 @@ public class PayableService {
     }
 
     /**
-     * Remove um pagamento e recalcula paidAmount/status da parcela e
+     * Estorna um pagamento e recalcula paidAmount/status da parcela e
      * da conta. A conta/parcela podem voltar para ABERTO se houver
      * saldo devedor novamente.
      */
     @Transactional
-    public PayableResponse removePayment(Long payableId, Long paymentId) {
-        Payable p = repository.findById(payableId)
+    public PayableResponse removePayment(Long payableId, Long paymentId, String autor, String motivo) {
+        Payable p = repository.findForUpdateById(payableId)
                 .orElseThrow(() -> new PayableNotFoundException(payableId));
         if (p.getStatus() == PayableStatus.CANCELADO) {
             throw new PayableBusinessException(
-                    "Conta CANCELADA não permite remover pagamentos.");
+                    "Conta CANCELADA não permite estornar pagamentos.");
         }
         PayablePayment payment = paymentRepository.findByIdAndPayableId(paymentId, payableId)
                 .orElseThrow(() -> new PayablePaymentNotFoundException(paymentId, payableId));
         Long installmentId = payment.getInstallmentId();
-        paymentRepository.delete(payment);
+        if (payment.getEstornadoEm() != null) {
+            throw new PayableBusinessException("Pagamento já estornado.");
+        }
+        payment.estornar(autor, motivo);
         paymentRepository.flush();
 
         installmentRepository.findById(installmentId).ifPresent(this::recomputeInstallmentState);
@@ -330,7 +348,7 @@ public class PayableService {
      */
     @Transactional
     public PayableResponse settleInstallment(Long payableId, Long installmentId) {
-        Payable p = repository.findById(payableId)
+        Payable p = repository.findForUpdateById(payableId)
                 .orElseThrow(() -> new PayableNotFoundException(payableId));
         if (p.getStatus() != PayableStatus.ABERTO) {
             throw PayableBusinessException.installmentNotOpenForPayment();
@@ -382,7 +400,7 @@ public class PayableService {
      */
     @Transactional
     public PayableResponse settle(Long payableId, MultipartFile receipt) {
-        Payable p = repository.findById(payableId)
+        Payable p = repository.findForUpdateById(payableId)
                 .orElseThrow(() -> new PayableNotFoundException(payableId));
         if (p.getStatus() != PayableStatus.ABERTO) {
             throw PayableBusinessException.installmentNotOpenForPayment();
@@ -511,7 +529,7 @@ public class PayableService {
         }
         // paymentDate da parcela = data do pagamento mais recente.
         List<PayablePayment> payments =
-                paymentRepository.findByInstallmentIdOrderByPaymentDateAsc(inst.getId());
+                paymentRepository.findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(inst.getId());
         if (payments.isEmpty()) {
             inst.setPaymentDate(null);
         } else {

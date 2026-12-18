@@ -1,6 +1,6 @@
 package br.com.toppower.erp_toppower.payable.entity;
 
-import br.com.toppower.erp_toppower.common.entity.BaseEntity;
+import br.com.toppower.erp_toppower.common.entity.PagamentoAuditavel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
@@ -28,6 +28,7 @@ import java.time.LocalDate;
 @Table(
         name = "accounts_payable_payments",
         indexes = {
+                @Index(name = "uk_payable_operacao", columnList = "payable_id, chave_operacao", unique = true),
                 @Index(name = "idx_payable_payment_payable", columnList = "payable_id"),
                 @Index(name = "idx_payable_payment_installment", columnList = "installment_id"),
                 @Index(name = "idx_payable_payment_date", columnList = "payment_date")
@@ -36,7 +37,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @NoArgsConstructor
-public class PayablePayment extends BaseEntity {
+public class PayablePayment extends PagamentoAuditavel {
 
     /**
      * ID da conta a pagar ({@link Payable}) a que este pagamento
@@ -77,4 +78,7 @@ public class PayablePayment extends BaseEntity {
      */
     @Column(name = "receipt_url", length = 500)
     private String receiptUrl;
+
+    @Column(name = "receipt_filename")
+    private String nomeComprovante;
 }

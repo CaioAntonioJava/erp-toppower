@@ -283,7 +283,7 @@ class BoletoServiceTest {
         boleto.setId(1L);
         boleto.setSupplierId(10L);
 
-        when(boletoRepository.findById(1L)).thenReturn(Optional.of(boleto));
+        when(boletoRepository.findForUpdateById(1L)).thenReturn(Optional.of(boleto));
         Payable existing = new Payable();
         existing.setId(50L);
         existing.setBoletoId(1L);
@@ -303,7 +303,7 @@ class BoletoServiceTest {
         boleto.setId(1L);
         boleto.setSupplierId(null);
 
-        when(boletoRepository.findById(1L)).thenReturn(Optional.of(boleto));
+        when(boletoRepository.findForUpdateById(1L)).thenReturn(Optional.of(boleto));
 
         var ex = assertThrows(
                 br.com.toppower.erp_toppower.payable.exception.PayableBusinessException.class,

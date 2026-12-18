@@ -240,7 +240,7 @@ public class BoletoService {
         List<PayablePayment> payments = payablePaymentRepository
                 .findByPayableIdOrderByPaymentDateAsc(payableId);
         for (PayablePayment payment : payments) {
-            if (payment.getReceiptUrl() != null) {
+            if (payment.getEstornadoEm() == null && payment.getReceiptUrl() != null) {
                 return payablePaymentAttachmentService.loadFile(payment.getId());
             }
         }
@@ -279,7 +279,7 @@ public class BoletoService {
 
     @Transactional
     public BoletoResponse update(Long id, BoletoUpdateRequest request) {
-        Boleto boleto = boletoRepository.findById(id)
+        Boleto boleto = boletoRepository.findForUpdateById(id)
                 .orElseThrow(() -> new BoletoNotFoundException(id));
 
         // Valida o supplierId se alterado.
@@ -308,7 +308,7 @@ public class BoletoService {
      */
     @Transactional
     public void softDelete(Long id) {
-        Boleto boleto = boletoRepository.findById(id)
+        Boleto boleto = boletoRepository.findForUpdateById(id)
                 .orElseThrow(() -> new BoletoNotFoundException(id));
         boleto.setStatus(RegistrationStatus.INATIVO);
         boletoRepository.save(boleto);
@@ -319,7 +319,7 @@ public class BoletoService {
      */
     @Transactional
     public BoletoResponse activate(Long id) {
-        Boleto boleto = boletoRepository.findById(id)
+        Boleto boleto = boletoRepository.findForUpdateById(id)
                 .orElseThrow(() -> new BoletoNotFoundException(id));
         boleto.setStatus(RegistrationStatus.ATIVO);
         Boleto saved = boletoRepository.save(boleto);
@@ -338,7 +338,7 @@ public class BoletoService {
      */
     @Transactional
     public PayableResponse generatePayableFromBoleto(Long boletoId) {
-        Boleto boleto = boletoRepository.findById(boletoId)
+        Boleto boleto = boletoRepository.findForUpdateById(boletoId)
                 .orElseThrow(() -> new BoletoNotFoundException(boletoId));
         if (boleto.getSupplierId() == null) {
             throw PayableBusinessException.boletoWithoutSupplier(boletoId);
@@ -376,7 +376,9 @@ public class BoletoService {
      */
     @Transactional
     public BoletoResponse settle(Long id, MultipartFile receipt) {
-        Boleto boleto = boletoRepository.findById(id)
+        // Mesma ordem da quitação direta e do estorno: conta antes do boleto.
+        payableRepository.bloquearContaDoBoleto(id);
+        Boleto boleto = boletoRepository.findForUpdateById(id)
                 .orElseThrow(() -> new BoletoNotFoundException(id));
 
         if (boleto.isPaid()) {

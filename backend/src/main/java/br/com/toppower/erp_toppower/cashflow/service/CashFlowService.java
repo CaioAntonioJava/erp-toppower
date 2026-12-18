@@ -275,7 +275,7 @@ public class CashFlowService {
 
         // Entradas: pagamentos de contas a receber.
         for (ReceivablePayment payment : receivablePaymentRepository
-                .findByPaymentDateLessThanEqual(effectiveTo)) {
+                .findByEstornadoEmIsNullAndPaymentDateLessThanEqual(effectiveTo)) {
             Receivable parent = receivablesById.get(payment.getReceivableId());
             if (parent == null) {
                 // Pagamento de conta de outra organização (ou órfão) — ignorado.
@@ -286,7 +286,7 @@ public class CashFlowService {
 
         // Saídas: pagamentos de contas a pagar.
         for (PayablePayment payment : payablePaymentRepository
-                .findByPaymentDateLessThanEqual(effectiveTo)) {
+                .findByEstornadoEmIsNullAndPaymentDateLessThanEqual(effectiveTo)) {
             Payable parent = payablesById.get(payment.getPayableId());
             if (parent == null) {
                 continue;

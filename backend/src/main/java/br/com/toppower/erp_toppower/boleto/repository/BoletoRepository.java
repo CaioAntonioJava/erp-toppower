@@ -4,6 +4,8 @@ import br.com.toppower.erp_toppower.boleto.entity.Boleto;
 import br.com.toppower.erp_toppower.common.enums.RegistrationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -11,10 +13,15 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 @Repository
 public interface BoletoRepository extends JpaRepository<Boleto, Long>,
         JpaSpecificationExecutor<Boleto> {
+
+    /** Serializa alterações do mesmo registro antes de consultar os dados dependentes. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Boleto> findForUpdateById(Long id);
 
     Page<Boleto> findByStatus(RegistrationStatus status, Pageable pageable);
 

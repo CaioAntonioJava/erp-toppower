@@ -14,6 +14,8 @@ import java.util.Optional;
 @Repository
 public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePayment, Long> {
 
+    Optional<ReceivablePayment> findByReceivableIdAndChaveOperacao(Long receivableId, String chaveOperacao);
+
     /**
      * Lista os pagamentos de uma conta ordenados pela data de pagamento
      * (asc) para apresentação do histórico.
@@ -25,7 +27,7 @@ public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePay
      * [from, to] (inclusive). Usado pelo relatório de fluxo de
      * recebimentos.
      */
-    List<ReceivablePayment> findByPaymentDateBetween(LocalDate from, LocalDate to);
+    List<ReceivablePayment> findByEstornadoEmIsNullAndPaymentDateBetween(LocalDate from, LocalDate to);
 
     /**
      * Lista os pagamentos com data de pagamento até a data informada
@@ -33,7 +35,7 @@ public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePay
      * memória os movimentos anteriores ao período (saldo anterior) dos
      * movimentos dentro do período.
      */
-    List<ReceivablePayment> findByPaymentDateLessThanEqual(LocalDate date);
+    List<ReceivablePayment> findByEstornadoEmIsNullAndPaymentDateLessThanEqual(LocalDate date);
 
     /**
      * Soma o valor de todos os pagamentos de uma conta. Retorna zero
@@ -42,7 +44,7 @@ public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePay
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0)
             FROM ReceivablePayment p
-            WHERE p.receivableId = :receivableId
+            WHERE p.estornadoEm IS NULL AND p.receivableId = :receivableId
             """)
     BigDecimal sumAmountByReceivableId(@Param("receivableId") Long receivableId);
 
@@ -53,7 +55,7 @@ public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePay
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0)
             FROM ReceivablePayment p
-            WHERE p.installmentId = :installmentId
+            WHERE p.estornadoEm IS NULL AND p.installmentId = :installmentId
             """)
     BigDecimal sumAmountByInstallmentId(@Param("installmentId") Long installmentId);
 
@@ -68,5 +70,5 @@ public interface ReceivablePaymentRepository extends JpaRepository<ReceivablePay
      * Lista os pagamentos de uma parcela ordenados pela data de
      * pagamento (asc).
      */
-    List<ReceivablePayment> findByInstallmentIdOrderByPaymentDateAsc(Long installmentId);
+    List<ReceivablePayment> findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(Long installmentId);
 }

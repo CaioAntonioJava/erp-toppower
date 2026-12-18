@@ -1,5 +1,6 @@
 package br.com.toppower.erp_toppower.receivable.controller;
 
+import br.com.toppower.erp_toppower.common.dto.EstornoRequest;
 import br.com.toppower.erp_toppower.common.dto.PagedResponse;
 import br.com.toppower.erp_toppower.receivable.dto.GenerateInstallmentsRequest;
 import br.com.toppower.erp_toppower.receivable.dto.PreviewInstallmentsRequest;
@@ -347,24 +348,28 @@ public class ReceivableController {
 
     @DeleteMapping(value = "/{id}/payments/{paymentId}",
             produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Remover pagamento",
-            description = "Remove um pagamento da conta e recalcula paidAmount/status da "
+    @Operation(summary = "Estornar pagamento",
+            description = "Estorna um pagamento da conta e recalcula paidAmount/status da "
                     + "parcela e da conta. Se a parcela volta a ter saldo devedor, status vira "
                     + "ABERTO novamente.")
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAuthority('MODULE_RECEIVABLES')")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Pagamento removido.",
+            @ApiResponse(responseCode = "200", description = "Pagamento estornado.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ReceivableResponse.class))),
             @ApiResponse(responseCode = "404", description = "Conta ou pagamento não encontrado.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)),
-            @ApiResponse(responseCode = "409", description = "Conta CANCELADA não permite remover pagamentos.",
+            @ApiResponse(responseCode = "409", description = "Conta CANCELADA não permite estornar pagamentos.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE))
     })
-    public ResponseEntity<ReceivableResponse> removePayment(@PathVariable Long id,
-                                                            @PathVariable Long paymentId) {
-        return ResponseEntity.ok(receivableService.removePayment(id, paymentId));
+    public ResponseEntity<ReceivableResponse> removePayment(
+            @PathVariable Long id,
+            @PathVariable Long paymentId,
+            java.security.Principal usuario,
+            @Valid @RequestBody(required = false) EstornoRequest request) {
+        String motivo = request == null ? "Estorno sem motivo informado" : request.motivo().trim();
+        return ResponseEntity.ok(receivableService.removePayment(id, paymentId, usuario.getName(), motivo));
     }
 
     @GetMapping(value = "/{id}/payments", produces = MediaType.APPLICATION_JSON_VALUE)

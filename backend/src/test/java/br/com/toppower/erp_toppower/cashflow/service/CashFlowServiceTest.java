@@ -111,9 +111,9 @@ class CashFlowServiceTest {
                 .thenReturn(Optional.of(settingsComSaldo("1000.00")));
         when(receivableRepository.findAll()).thenReturn(List.of(receivableVenda()));
         when(payableRepository.findAll()).thenReturn(List.of(payableBoleto(), payableNfe()));
-        when(receivablePaymentRepository.findByPaymentDateLessThanEqual(any()))
+        when(receivablePaymentRepository.findByEstornadoEmIsNullAndPaymentDateLessThanEqual(any()))
                 .thenReturn(List.of(entradaVenda()));
-        when(payablePaymentRepository.findByPaymentDateLessThanEqual(any()))
+        when(payablePaymentRepository.findByEstornadoEmIsNullAndPaymentDateLessThanEqual(any()))
                 .thenReturn(List.of(saidaNfe(), saidaBoleto()));
         when(customerRepository.findById(1L)).thenReturn(Optional.of(customerJoao()));
         when(supplierRepository.findById(2L)).thenReturn(Optional.of(supplierFornecedor()));

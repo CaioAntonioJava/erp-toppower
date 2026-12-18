@@ -1,6 +1,6 @@
 package br.com.toppower.erp_toppower.receivable.entity;
 
-import br.com.toppower.erp_toppower.common.entity.BaseEntity;
+import br.com.toppower.erp_toppower.common.entity.PagamentoAuditavel;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
@@ -33,6 +33,7 @@ import java.time.LocalDate;
 @Table(
         name = "accounts_receivable_payments",
         indexes = {
+                @Index(name = "uk_receivable_operacao", columnList = "receivable_id, chave_operacao", unique = true),
                 @Index(name = "idx_receivable_payment_receivable", columnList = "receivable_id"),
                 @Index(name = "idx_receivable_payment_installment", columnList = "installment_id"),
                 @Index(name = "idx_receivable_payment_date", columnList = "payment_date")
@@ -41,7 +42,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @NoArgsConstructor
-public class ReceivablePayment extends BaseEntity {
+public class ReceivablePayment extends PagamentoAuditavel {
 
     /**
      * ID da conta a receber ({@link Receivable}) a que este pagamento
