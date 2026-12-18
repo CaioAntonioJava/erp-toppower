@@ -43,7 +43,7 @@ public class SellerController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Cadastrar vendedor",
-            description = "Cria um novo vendedor. Todas as roles autenticadas.")
+            description = "Apenas o nome completo é obrigatório. Se o status for omitido, o vendedor será cadastrado como ativo.")
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAuthority('MODULE_SELLERS')")
     @ApiResponses({

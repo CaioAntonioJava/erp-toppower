@@ -1,0 +1,46 @@
+<style xmlns:th="http://www.thymeleaf.org" th:fragment="estilos" type="text/css">
+  /* Complementa o layout A4 compartilhado somente para a Top Power Materiais. */
+  @page {
+    @bottom-left {
+      content: element(referencia);
+      width: 75%;
+      vertical-align: top;
+      border-top: 0.75pt solid #e2e5ea;
+      padding-top: 6pt;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: Manrope, sans-serif;
+      font-size: 8pt;
+      font-weight: 500;
+      color: #525965;
+      vertical-align: top;
+      border-top: 1.5pt solid #ff9f0a;
+      padding-top: 6pt;
+    }
+  }
+  body { font-family: Manrope, sans-serif; font-weight: 500; color: #17181c; }
+  h1, h2, h3, .numero, .total td { font-weight: 800; color: #17181c; }
+  h1 { font-size: 18pt; line-height: 1.25; }
+  h2 span { color: #525965; font-weight: 500; }
+  .referencia, .cadastro, .dados, .detalhes, .rotulo, .bruto { color: #525965; }
+  .empresa, .nome, .dados b, .detalhes b { color: #17181c; }
+  .texto * { color: #17181c !important; }
+
+  .emissor { border-bottom: 1pt solid #e2e5ea; }
+  .emissor td { padding-bottom: 11pt; }
+  .marca { width: 42%; }
+  .marca img { width: 68mm; max-width: 68mm; }
+  .empresa { font-size: 9.5pt; }
+  .cadastro { font-size: 8pt; line-height: 1.45; }
+  .endereco span:last-child { display: block; }
+  .numero { color: #b85400; font-size: 13pt; }
+  .cliente, .contato { background-color: #f2f3f5; border-left: 3pt solid #ff9f0a; }
+  .condicoes td, .itens th, .itens td { border-bottom-color: #e2e5ea; }
+  .itens th, .itens th.indice { background-color: #17181c; color: #ffffff; }
+  .itens td.indice { color: #525965; }
+  .itens tbody tr:nth-child(even) td { background-color: #f6f7f8; }
+  .total td { border-top: 0; background-color: #17181c; color: #ffffff; }
+  .total .valor { background-color: #ff9f0a; color: #17181c; }
+  .assinaturas .rotulo { border-top-color: #525965; }
+</style>

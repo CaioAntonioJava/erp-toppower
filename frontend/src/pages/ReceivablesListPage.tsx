@@ -35,6 +35,7 @@ import type {
 import type { PagedResponse } from '../types/api'
 import { formatBRLValue } from '../lib/money'
 import { toApiError } from '../lib/errors'
+import { formatDate } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos' },
@@ -56,15 +57,6 @@ const SOURCE_LABEL: Record<ReceivableSource, string> = {
   SALES_ORDER: 'Pedido de venda',
   TECHNICAL_PROPOSAL: 'Proposta técnica',
   CONTRACT: 'Contrato',
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(`${iso}T00:00:00`)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-  })
 }
 
 /** Retorna true se o vencimento está vencido (antes de hoje). */
@@ -381,7 +373,7 @@ export function ReceivablesListPage() {
                               : 'text-slate-600 dark:text-slate-300'
                           }
                         >
-                          {formatDate(r.dueDate)}
+                          {formatDate(r.dueDate, '—')}
                           {overdue ? ' • vencido' : ''}
                         </span>
                       </td>

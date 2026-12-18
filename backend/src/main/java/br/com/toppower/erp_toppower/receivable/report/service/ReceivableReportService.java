@@ -141,7 +141,7 @@ public class ReceivableReportService {
             parentById.put(r.getId(), r);
         }
 
-        List<ReceivablePayment> payments = paymentRepository.findByPaymentDateBetween(from, to);
+        List<ReceivablePayment> payments = paymentRepository.findByEstornadoEmIsNullAndPaymentDateBetween(from, to);
         BigDecimal totalReceived = BigDecimal.ZERO;
         long paymentCount = 0L;
         Map<PeriodKey, FlowAcc> byPeriod = new TreeMap<>();

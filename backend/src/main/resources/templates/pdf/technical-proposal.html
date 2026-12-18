@@ -1,161 +1,78 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      th:with="referencia=|Proposta Técnica nº ${proposal.code}|">
 <head>
   <meta charset="UTF-8"/>
-  <title th:text="'Proposta Técnica nº ' + ${proposal.code}">Proposta Técnica</title>
+  <title th:text="${referencia}"></title>
   <style th:replace="~{pdf/styles :: shared}"></style>
 </head>
 <body>
+  <div th:replace="~{pdf/fragments/issuer-header :: issuer('Proposta Técnica', ${proposal.code}, ${referencia})}"></div>
+  <div class="dados">
+    <span th:if="${proposal.startDate != null}">Emissão <b th:text="${#temporals.format(proposal.startDate, 'dd/MM/yyyy')}"></b></span>
+    <span th:if="${proposal.revision != null}">Revisão <b th:text="${proposal.revision}"></b></span>
+    <span th:if="${proposal.deliveryDate != null}">Entrega <b th:text="${#temporals.format(proposal.deliveryDate, 'dd/MM/yyyy')}"></b></span>
+    <span>Situação <b th:switch="${proposal.status.name()}">
+      <span th:case="'EM_ANDAMENTO'">Em andamento</span>
+      <span th:case="'CONCLUIDA'">Concluída</span>
+      <span th:case="*">Aberta</span>
+    </b></span>
+  </div>
 
-<!-- Cabeçalho do emissor -->
-<div th:replace="~{pdf/fragments/issuer-header :: issuer}"></div>
+  <div class="cliente">
+    <div class="rotulo">Cliente</div>
+    <div class="nome" th:text="${proposal.clientName ?: '—'}"></div>
+  </div>
 
-<!-- Barra de acento + título do documento -->
-<div class="doc-accent">&#160;</div>
-<div class="doc-title"
-     th:text="'Proposta Técnica nº ' + ${proposal.code} + (${proposal.revision != null} ? ' - REV. ' + ${proposal.revision} : '')">Proposta Técnica</div>
-<div class="doc-subtitle">
-  Status:
-  <span th:text="${proposal.status.name()}">ABERTA</span>
-  <span th:if="${proposal.startDate != null}">
-    &#160;•&#160; Data da proposta:
-    <span th:text="${#temporals.format(proposal.startDate, 'dd/MM/yyyy')}">--/--/----</span>
-  </span>
-  <span th:if="${proposal.deliveryDate != null}">
-    &#160;•&#160; Entrega:
-    <span th:text="${#temporals.format(proposal.deliveryDate, 'dd/MM/yyyy')}">--/--/----</span>
-  </span>
-</div>
+  <th:block th:if="${!#strings.isEmpty(proposal.description)}">
+    <h2>Descrição</h2>
+    <div class="texto" th:utext="${proposal.description}"></div>
+  </th:block>
 
-<!-- Cliente -->
-<div class="panel" style="margin-bottom:12px;">
-  <div class="panel-title">Cliente</div>
-    <div style="
-        font-size:11pt;
-        font-weight:bold;
-        margin:8px 0;
-        white-space:nowrap;">
-        <span th:text="${proposal.clientName}"></span>
-    </div>
-</div>
-
-<!-- Descrição -->
-<div class="section" th:if="${proposal.description != null and !proposal.description.isBlank()}" style="margin-bottom:18px;">
-  <div class="notes" style="font-size:10.5pt;" th:utext="${proposal.description}">—</div>
-</div>
-
-<!-- Condições + Serviços prestados -->
-<div class="section" th:if="${!#lists.isEmpty(proposal.conditions) or !#lists.isEmpty(proposal.serviceItems)}">
-  <div class="section-title">Condições</div>
-
-  <!-- Serviços prestados -->
-  <div th:if="${!#lists.isEmpty(proposal.serviceItems)}" style="margin-bottom:8px;">
-    <div style="font-size:10pt; font-weight:bold; margin-bottom:2px;">
-      1- SERVIÇOS PRESTADOS
-    </div>
-    <table class="grid">
+  <th:block th:if="${!#lists.isEmpty(proposal.serviceItems)}">
+    <h2>Serviços prestados</h2>
+    <table class="itens servicos">
+      <thead>
+        <tr>
+          <th class="indice">#</th>
+          <th>Serviço</th>
+          <th class="valor total-item">Valor</th>
+        </tr>
+      </thead>
       <tbody>
-      <tr th:each="it, idx : ${proposal.serviceItems}">
-        <td>
-          <div th:if="${serviceTemplateNames != null and it.serviceTemplateId != null and serviceTemplateNames[it.serviceTemplateId] != null}"
-               style="font-size:10pt; font-weight:bold; margin-bottom:2px;"
-               th:text="${serviceTemplateNames[it.serviceTemplateId]}">Nome do serviço</div>
-          <div class="notes" style="font-size:9.5pt;"
-               th:utext="${it.description != null and !it.description.isEmpty()
-                            ? it.description : '—'}">—</div>
-        </td>
-        <td class="num money"
-            th:text="${it.price != null
-                       ? 'R$ ' + #numbers.formatDecimal(it.price, 1, 'POINT', 2, 'COMMA')
-                       : ''}"></td>
-      </tr>
+        <tr th:each="item, i : ${proposal.serviceItems}">
+          <td class="indice" th:text="${i.count}"></td>
+          <td th:with="nome=${item.serviceTemplateId != null ? serviceTemplateNames[item.serviceTemplateId] : null}">
+            <b th:if="${nome != null}" th:text="${nome}"></b>
+            <div th:if="${!#strings.isEmpty(item.description)}" class="texto" th:utext="${item.description}"></div>
+            <span th:if="${nome == null and #strings.isEmpty(item.description)}">—</span>
+          </td>
+          <td class="valor" th:text="${item.price != null ? #numbers.formatCurrency(item.price) : '—'}"></td>
+        </tr>
       </tbody>
     </table>
+  </th:block>
+
+  <th:block th:if="${!#lists.isEmpty(proposal.conditions)}">
+    <h2>Condições</h2>
+    <div th:each="condicao : ${proposal.conditions}">
+      <h3 th:text="${condicao.title}"></h3>
+      <div class="texto" th:if="${!#strings.isEmpty(condicao.content)}" th:utext="${condicao.content}"></div>
+    </div>
+  </th:block>
+
+  <div class="contato" th:if="${!#strings.isEmpty(proposal.technicalResponsible) or !#strings.isEmpty(proposal.email) or !#strings.isEmpty(proposal.phone)}">
+    <div class="rotulo">Responsável técnico</div>
+    <div class="detalhes">
+      <span th:if="${!#strings.isEmpty(proposal.technicalResponsible)}"><b th:text="${proposal.technicalResponsible}"></b></span>
+      <span th:if="${!#strings.isEmpty(proposal.email)}" th:text="${proposal.email}"></span>
+      <span th:if="${!#strings.isEmpty(proposal.phone)}" th:text="${proposal.phone}"></span>
+    </div>
   </div>
 
-  <!-- Condições -->
-  <div th:each="cond, idx : ${proposal.conditions}" style="margin-bottom:6px;">
-    <div style="font-size:10pt; font-weight:bold; margin-bottom:2px;"
-         th:text="${cond.title}">Título da condição</div>
-    <div class="notes" style="font-size:9.5pt;" th:if="${cond.content != null and !cond.content.isBlank()}"
-         th:utext="${cond.content}">Conteúdo da condição</div>
+  <div class="fechamento">
+    <div th:replace="~{pdf/fragments/fechamento :: totais(${proposal}, true)}"></div>
+    <div th:replace="~{pdf/fragments/fechamento :: assinaturas('Responsável técnico', ${proposal.technicalResponsible}, 'Cliente', ${proposal.clientName})}"></div>
   </div>
-</div>
-
-<!-- Responsável técnico -->
-<div class="panel" style="margin-bottom:12px;">
-  <div class="panel-title">Responsável técnico</div>
-  <table class="kv">
-    <tr th:if="${proposal.technicalResponsible != null and !proposal.technicalResponsible.isBlank()}">
-      <td class="k">Responsável:</td>
-      <td class="v" th:text="${proposal.technicalResponsible}">—</td>
-    </tr>
-    <tr th:if="${proposal.email != null and !proposal.email.isBlank()}">
-      <td class="k">E-mail:</td>
-      <td class="v" th:text="${proposal.email}">—</td>
-    </tr>
-    <tr th:if="${proposal.phone != null and !proposal.phone.isBlank()}">
-      <td class="k">Fone:</td>
-      <td class="v" th:text="${proposal.phone}">—</td>
-    </tr>
-  </table>
-</div>
-
-<!-- Valores -->
-<div class="totals">
-  <table>
-    <tr th:if="${proposal.servicesSubtotal != null and proposal.servicesSubtotal.signum() != 0}">
-      <td>Subtotal de serviços</td>
-      <td class="money"
-          th:text="${'R$ ' + #numbers.formatDecimal(proposal.servicesSubtotal, 1, 'POINT', 2, 'COMMA')}">0,00</td>
-    </tr>
-    <tr th:if="${proposal.productsSubtotal != null and proposal.productsSubtotal.signum() != 0}">
-      <td>Subtotal de produtos</td>
-      <td class="money"
-          th:text="${'R$ ' + #numbers.formatDecimal(proposal.productsSubtotal, 1, 'POINT', 2, 'COMMA')}">0,00</td>
-    </tr>
-    <tr th:if="${proposal.subtotal != null and proposal.subtotal.signum() != 0}">
-      <td>Subtotal</td>
-      <td class="money"
-          th:text="${'R$ ' + #numbers.formatDecimal(proposal.subtotal, 1, 'POINT', 2, 'COMMA')}">0,00</td>
-    </tr>
-    <tr th:if="${proposal.globalDiscountValue != null and proposal.globalDiscountValue.signum() != 0}">
-      <td>Desconto</td>
-      <td class="money"
-          th:text="${'- R$ ' + #numbers.formatDecimal(proposal.globalDiscountValue, 1, 'POINT', 2, 'COMMA')}">- 0,00</td>
-    </tr>
-    <tr th:if="${proposal.freightValue != null}">
-      <td>Frete</td>
-      <td class="money"
-          th:text="${'R$ ' + #numbers.formatDecimal(proposal.freightValue, 1, 'POINT', 2, 'COMMA')}">0,00</td>
-    </tr>
-    <tr class="grand">
-      <td>TOTAL</td>
-      <td class="money"
-          th:text="${'R$ ' + #numbers.formatDecimal(proposal.total, 1, 'POINT', 2, 'COMMA')}">0,00</td>
-    </tr>
-  </table>
-</div>
-
-<!-- Assinaturas -->
-<div class="signatures" style="margin-top:50px;">
-  <table>
-    <tr>
-      <td>
-        <div class="sig-line">&#160;</div>
-        <div class="sig-label">Responsável Técnico</div>
-        <div class="sig-name" th:if="${proposal.technicalResponsible != null and !proposal.technicalResponsible.isBlank()}"
-             th:text="${proposal.technicalResponsible}"></div>
-      </td>
-      <td>
-        <div class="sig-line">&#160;</div>
-        <div class="sig-label">Cliente</div>
-        <div class="sig-name" th:if="${proposal.clientName != null and !proposal.clientName.isBlank()}"
-             th:text="${proposal.clientName}"></div>
-      </td>
-    </tr>
-  </table>
-</div>
-
 </body>
 </html>

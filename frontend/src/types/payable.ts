@@ -25,6 +25,10 @@ export interface PayableInstallmentResponse {
 
 /** Pagamento avulso de uma conta a pagar (contra uma parcela). */
 export interface PayablePaymentResponse {
+  createdBy: string | null
+  estornadoEm: string | null
+  estornadoPor: string | null
+  motivoEstorno: string | null
   id: number
   /** ID da parcela baixada por este pagamento. */
   installmentId: number
@@ -127,6 +131,7 @@ export interface PayableUpdateRequest {
 
 /** Corpo de POST /api/v1/accounts-payable/{id}/installments/{installmentId}/payments. */
 export interface PayablePaymentRequest {
+  chaveOperacao: string
   amount: number
   /** Data do pagamento (yyyy-MM-dd). */
   paymentDate: string

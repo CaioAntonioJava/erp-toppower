@@ -51,13 +51,13 @@ public final class SellerMapper {
             seller.setName(request.name());
         }
         if (request.email() != null) {
-            seller.setEmail(request.email());
+            seller.setEmail(request.email().isEmpty() ? null : request.email());
         }
         if (request.phone() != null) {
-            seller.setPhone(request.phone());
+            seller.setPhone(request.phone().isEmpty() ? null : request.phone());
         }
         if (request.cpf() != null) {
-            seller.setCpf(request.cpf());
+            seller.setCpf(request.cpf().isEmpty() ? null : request.cpf());
         }
         if (request.commissionRate() != null) {
             seller.setCommissionRate(request.commissionRate());

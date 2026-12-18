@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 @Table(
         name = "quotation_items",
         indexes = {
+                @Index(name = "idx_organization", columnList = "organization_id"),
                 @Index(name = "idx_quotation_item_quotation", columnList = "quotation_id")
         }
 )

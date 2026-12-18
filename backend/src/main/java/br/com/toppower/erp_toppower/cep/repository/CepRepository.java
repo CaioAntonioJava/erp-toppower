@@ -19,6 +19,9 @@ public interface CepRepository extends JpaRepository<Cep, String>, JpaSpecificat
 
     boolean existsByCep(String cep);
 
+    /** Verifica se a tabela está preenchida sem contar todos os CEPs a cada inicialização. */
+    boolean existsByCepIsNotNull();
+
     /**
      * Lista CEPs de uma cidade, ordenados por logradouro. Util para
      * autocomplete de enderecos quando o usuario ainda nao digitou o CEP.

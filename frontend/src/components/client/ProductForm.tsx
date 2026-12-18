@@ -19,6 +19,7 @@ import { Input } from '../ui/Input'
 import { Select } from '../ui/Select'
 import { Alert } from '../ui/Alert'
 import { toApiError } from '../../lib/errors'
+import { parseNumber } from '../../lib/money'
 import { useFieldTouched } from '../../hooks/useFieldTouched'
 
 interface ProductFormProps {
@@ -30,16 +31,6 @@ interface ProductFormProps {
 
 // Mesmo regex do backend (ProductCreateRequest#code).
 const CODE_PATTERN = /^[A-Za-z0-9._-]+$/
-
-/** Converte a string do input em número, ou `null` se vazia/inválida. */
-function parseNumber(value: string): number | null {
-  const trimmed = value.trim()
-  if (!trimmed) return null
-  // Aceita vírgula como separador decimal.
-  const normalized = trimmed.replace(',', '.')
-  const n = Number(normalized)
-  return Number.isFinite(n) ? n : null
-}
 
 /**
  * Completa os centavos de um valor monetário digitado: se o usuário não
@@ -146,8 +137,12 @@ export function ProductForm({
     }
 
     const priceNum = parseNumber(price)
-    if (price === '' || priceNum === null) {
+    if (price === '') {
       errs.price = 'Preço é obrigatório.'
+    } else if (priceNum === null) {
+      // parseNumber rejeita a forma ambígua ("10.000" = milhar pt-BR ou
+      // decimal en-US); o erro aqui é de formato, não de campo vazio.
+      errs.price = 'Preço inválido — informe como 10.000,00 ou 10000.'
     } else if (priceNum <= 0) {
       errs.price = 'Preço deve ser maior que zero.'
     }

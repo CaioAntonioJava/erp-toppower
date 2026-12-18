@@ -12,6 +12,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -27,7 +28,10 @@ import lombok.Setter;
  * verificadores e é único no banco.</p>
  */
 @Entity
-@Table(name = "customers")
+@Table(name = "customers",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_customers_org_cpf",
+                columnNames = {"organization_id", "cpf"}))
 @Getter
 @Setter
 @NoArgsConstructor

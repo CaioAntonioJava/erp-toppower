@@ -24,22 +24,12 @@ import {
 } from '../types/quotation'
 import { TECHNICAL_PROPOSAL_CLIENT_TYPE_LABELS } from '../types/technicalProposal'
 import { useAuth } from '../context/AuthContext'
+import { formatDate } from '../lib/format'
 
 const brlFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
 
 export function TechnicalProposalDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -140,11 +130,11 @@ export function TechnicalProposalDetailPage() {
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
               <span className="font-mono">{proposal.code}</span>
               <span aria-hidden>•</span>
-              <span>Data: {formatDate(proposal.startDate)}</span>
+              <span>Data: {formatDate(proposal.startDate, '—')}</span>
               {proposal.deliveryDate ? (
                 <>
                   <span aria-hidden>•</span>
-                  <span>Entrega: {formatDate(proposal.deliveryDate)}</span>
+                  <span>Entrega: {formatDate(proposal.deliveryDate, '—')}</span>
                 </>
               ) : null}
               <span aria-hidden>•</span>

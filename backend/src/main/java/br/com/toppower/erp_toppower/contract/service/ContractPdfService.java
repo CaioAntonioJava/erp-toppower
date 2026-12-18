@@ -1,6 +1,5 @@
 package br.com.toppower.erp_toppower.contract.service;
 
-import br.com.toppower.erp_toppower.common.util.SoftBreak;
 import br.com.toppower.erp_toppower.contract.dto.ContractResponse;
 import br.com.toppower.erp_toppower.sales.pdf.PdfModelBuilder;
 import br.com.toppower.erp_toppower.sales.pdf.SalesPdfService;
@@ -12,8 +11,7 @@ import java.util.Map;
  * Orquestra a geração do PDF de um contrato de prestação de serviços.
  *
  * <p>Reusa o {@link ContractService#getById} para carregar o contrato
- * (com cliente resolvido e cláusulas) e hidrata os dados complementares
- * que o template Thymeleaf precisa (nome do cliente com quebra macia).</p>
+ * (com cliente e cláusulas) e inclui os dados da organização ativa.</p>
  */
 @Service
 public class ContractPdfService {
@@ -41,16 +39,7 @@ public class ContractPdfService {
 
         Map<String, Object> model = pdfModelBuilder.buildBaseModel();
         model.put("contract", contract);
-        model.put("clientNameHtml", softBroken(contract.clientName()));
 
         return salesPdfService.render("pdf/contract", model);
-    }
-
-    /**
-     * Aplica {@link SoftBreak#name(String)} ao valor, retornando
-     * {@code null} quando nulo/vazio.
-     */
-    private static String softBroken(String value) {
-        return (value == null || value.isBlank()) ? null : SoftBreak.name(value);
     }
 }

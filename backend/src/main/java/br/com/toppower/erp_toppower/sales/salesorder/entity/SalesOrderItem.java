@@ -34,6 +34,7 @@ import java.math.BigDecimal;
 @Table(
         name = "sales_order_items",
         indexes = {
+                @Index(name = "idx_organization", columnList = "organization_id"),
                 @Index(name = "idx_sales_order_item_order", columnList = "sales_order_id")
         }
 )

@@ -42,6 +42,10 @@ public record PayablePaymentResponse(
 
         @Schema(description = "Data de criação.",
                 requiredMode = Schema.RequiredMode.REQUIRED)
-        Instant createdAt
+        Instant createdAt,
+        String createdBy,
+        Instant estornadoEm,
+        String estornadoPor,
+        String motivoEstorno
 ) {
 }

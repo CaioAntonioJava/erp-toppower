@@ -6,7 +6,7 @@ import { Alert } from './Alert'
 
 /**
  * Componente compartilhado para preview e download de PDFs gerados
- * pelo backend (cotação, proposta técnica, pedido de venda).
+ * pelo backend (cotação, proposta técnica, pedido de venda e contrato).
  *
  * <p>Fluxo:</p>
  * <ol>
@@ -205,15 +205,15 @@ export function PdfPreview({ title, fetcher, onError }: PdfPreviewProps) {
   }
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       {/* Barra de ações — não interfere com o iframe. */}
-      <div className="flex flex-shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-3 shadow-sm">
+      <div className="no-print flex shrink-0 flex-col gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-slate-800 dark:bg-slate-950">
         <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold text-slate-900">
+          <h1 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
             {title}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -224,18 +224,17 @@ export function PdfPreview({ title, fetcher, onError }: PdfPreviewProps) {
             Baixar PDF
           </Button>
           <Button
-            variant="secondary"
+            variant="primary"
             size="sm"
             onClick={handlePrint}
             disabled={!pdfUrl || loading}
-            title="Imprimir proposta"
           >
             <Printer className="h-4 w-4" />
-            Imprimir Proposta
+            Imprimir
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => window.close()}>
+          <Button variant="ghost" size="sm" aria-label="Fechar" onClick={() => window.close()}>
             <X className="h-4 w-4" />
-            Fechar
+            <span className="hidden sm:inline">Fechar</span>
           </Button>
         </div>
       </div>

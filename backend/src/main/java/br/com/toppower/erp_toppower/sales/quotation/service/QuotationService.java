@@ -23,6 +23,8 @@ import br.com.toppower.erp_toppower.sales.quotation.exception.QuotationNotFoundE
 import br.com.toppower.erp_toppower.sales.quotation.mapper.QuotationMapper;
 import br.com.toppower.erp_toppower.sales.quotation.repository.QuotationItemRepository;
 import br.com.toppower.erp_toppower.sales.quotation.repository.QuotationRepository;
+import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
+import br.com.toppower.erp_toppower.organization.repository.OrganizationRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -62,19 +64,22 @@ public class QuotationService {
     private final CompanyRepository companyRepository;
     private final SellerRepository sellerRepository;
     private final CarrierRepository carrierRepository;
+    private final OrganizationRepository organizationRepository;
 
     public QuotationService(QuotationRepository quotationRepository,
                             QuotationItemRepository quotationItemRepository,
                             CustomerRepository customerRepository,
                             CompanyRepository companyRepository,
                             SellerRepository sellerRepository,
-                            CarrierRepository carrierRepository) {
+                            CarrierRepository carrierRepository,
+                            OrganizationRepository organizationRepository) {
         this.quotationRepository = quotationRepository;
         this.quotationItemRepository = quotationItemRepository;
         this.customerRepository = customerRepository;
         this.companyRepository = companyRepository;
         this.sellerRepository = sellerRepository;
         this.carrierRepository = carrierRepository;
+        this.organizationRepository = organizationRepository;
     }
 
     // ---------------------------------------------------------------------
@@ -83,6 +88,10 @@ public class QuotationService {
 
     @Transactional
     public QuotationResponse create(QuotationCreateRequest request) {
+        // O bloqueio precede a primeira leitura que pode abrir um snapshot no MySQL.
+        Long organizationId = OrganizationContext.require();
+        organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         validateClientReference(request.customerId(), request.companyId(), true);
         validateCarrierReference(request.carrierId(), true);
         validateItemsConsistency(request.items(), request.profitMargin(), null);

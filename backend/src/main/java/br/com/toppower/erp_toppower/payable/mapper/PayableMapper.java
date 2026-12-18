@@ -253,7 +253,11 @@ public final class PayableMapper {
                 p.getPaymentDate(),
                 p.getNotes(),
                 p.getReceiptUrl(),
-                p.getCreatedAt()
+                p.getCreatedAt(),
+                p.getCreatedBy(),
+                p.getEstornadoEm(),
+                p.getEstornadoPor(),
+                p.getMotivoEstorno()
         );
     }
 }

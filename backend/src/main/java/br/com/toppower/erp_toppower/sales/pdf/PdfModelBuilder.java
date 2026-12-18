@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Constrói o {@code Map<String, Object>} que alimenta os templates
- * Thymeleaf dos PDFs (cotação, proposta técnica, pedido de venda).
+ * Thymeleaf dos PDFs (cotação, proposta técnica, pedido de venda e contrato).
  *
  * <p>Centraliza a leitura da Organization ativa via
  * {@link OrganizationContext} para que os endpoints fiquem limpos e o
@@ -34,8 +34,8 @@ public class PdfModelBuilder {
 
     /**
      * Monta o envelope padrão de modelo para qualquer template de PDF.
-     * Inclui {@code issuer} (dados da Organization com logo embutido
-     * como data URI) e {@code generatedAt} (timestamp de geração).
+     * Inclui {@code issuer} (dados da Organization) e {@code generatedAt}
+     * (timestamp de geração).
      * Campos específicos de cada documento (cliente, itens, totais…)
      * devem ser adicionados pelo caller.
      */
@@ -52,15 +52,9 @@ public class PdfModelBuilder {
      * bater com nenhuma org cadastrada (situação anômala que não deveria
      * acontecer em produção).
      *
-     * <p>O {@code logoDataUri} é populado a partir do {@code logoUrl}
-     * (caminho público) lendo o arquivo do disco. Isso contorna a
-     * limitação do OpenHTMLtoPDF de não resolver URLs relativas quando
-     * o documento é carregado via
-     * {@code PdfRendererBuilder.withHtmlContent(xhtml, baseUri)} sem
-     * um {@code baseUri} bem formado. A limitação é a mesma que
-     * existia no Flying Saucer (que motivou a estratégia original).
-     * A solução de data URI é a forma robusta e portátil — funciona
-     * em qualquer configuração de baseUri.</p>
+     * <p>O logo cadastrado é embutido como data URI para dispensar URLs
+     * relativas. Para Materiais, o {@link SalesPdfService} aplica o logo
+     * da Eletromax diretamente dos recursos do ERP.</p>
      */
     public IssuerView resolveIssuer() {
         Long orgId = OrganizationContext.require();
@@ -68,8 +62,7 @@ public class PdfModelBuilder {
                 .orElseThrow(() -> new OrganizationNotFoundException(orgId));
         OrganizationResponse response = OrganizationMapper.toResponse(org);
         IssuerView base = IssuerView.from(response);
-        if (base == null) return null;
-        // Injeta o data URI do logo (lê do disco).
+        if (base == null || base.usaEletromax()) return base;
         String dataUri = imageEmbedder.toDataUri(base.logoUrl());
         return new IssuerView(
                 base.corporateName(),

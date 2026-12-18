@@ -14,6 +14,12 @@ import java.util.Optional;
 @Repository
 public interface PayablePaymentRepository extends JpaRepository<PayablePayment, Long> {
 
+    // O pagamento não tem organização própria. A consulta deve passar pela conta.
+    @Query("select p from PayablePayment p join Payable c on c.id = p.payableId where p.id = :id")
+    Optional<PayablePayment> buscarParaComprovante(@Param("id") Long id);
+
+    Optional<PayablePayment> findByPayableIdAndChaveOperacao(Long payableId, String chaveOperacao);
+
     /**
      * Lista os pagamentos de uma conta a pagar ordenados pela data de
      * pagamento (asc) para apresentação do histórico.
@@ -25,7 +31,15 @@ public interface PayablePaymentRepository extends JpaRepository<PayablePayment, 
      * [from, to] (inclusive). Usado pelo relatório de fluxo de
      * pagamentos.
      */
-    List<PayablePayment> findByPaymentDateBetween(LocalDate from, LocalDate to);
+    List<PayablePayment> findByEstornadoEmIsNullAndPaymentDateBetween(LocalDate from, LocalDate to);
+
+    /**
+     * Lista os pagamentos com data de pagamento até a data informada
+     * (inclusive). Usado pelo fluxo de caixa consolidado, que separa em
+     * memória os movimentos anteriores ao período (saldo anterior) dos
+     * movimentos dentro do período.
+     */
+    List<PayablePayment> findByEstornadoEmIsNullAndPaymentDateLessThanEqual(LocalDate date);
 
     /**
      * Soma o valor de todos os pagamentos de uma conta a pagar.
@@ -34,7 +48,7 @@ public interface PayablePaymentRepository extends JpaRepository<PayablePayment, 
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0)
             FROM PayablePayment p
-            WHERE p.payableId = :payableId
+            WHERE p.estornadoEm IS NULL AND p.payableId = :payableId
             """)
     BigDecimal sumAmountByPayableId(@Param("payableId") Long payableId);
 
@@ -45,7 +59,7 @@ public interface PayablePaymentRepository extends JpaRepository<PayablePayment, 
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0)
             FROM PayablePayment p
-            WHERE p.installmentId = :installmentId
+            WHERE p.estornadoEm IS NULL AND p.installmentId = :installmentId
             """)
     BigDecimal sumAmountByInstallmentId(@Param("installmentId") Long installmentId);
 
@@ -60,5 +74,5 @@ public interface PayablePaymentRepository extends JpaRepository<PayablePayment, 
      * Lista os pagamentos de uma parcela ordenados pela data de
      * pagamento (asc).
      */
-    List<PayablePayment> findByInstallmentIdOrderByPaymentDateAsc(Long installmentId);
+    List<PayablePayment> findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(Long installmentId);
 }

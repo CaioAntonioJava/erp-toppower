@@ -27,6 +27,7 @@ import { UNIT_TYPE_LABELS } from '../types/product'
 import type { RegistrationStatus } from '../types/registration'
 import { useAuth } from '../context/AuthContext'
 import { useEntityList } from '../hooks/useEntityList'
+import { formatDateTime } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos' },
@@ -56,16 +57,6 @@ function formatStock(stock: number): string {
 
 function formatUnitType(unit: UnitType): string {
   return UNIT_TYPE_LABELS[unit] ?? unit
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
 }
 
 export function ProductsListPage() {
@@ -289,7 +280,7 @@ export function ProductsListPage() {
                       </td>
                       {isAdmin ? (
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                          {formatDate(p.updatedAt)}
+                          {formatDateTime(p.updatedAt)}
                           {p.updatedBy ? (
                             <div className="text-[10px] text-slate-400 dark:text-slate-500">
                               por {p.updatedBy}

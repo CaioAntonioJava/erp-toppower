@@ -1,6 +1,8 @@
 package br.com.toppower.erp_toppower.sales.salesorder.repository;
 
 import br.com.toppower.erp_toppower.sales.salesorder.entity.SalesOrder;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +14,10 @@ import java.util.Optional;
 @Repository
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long>,
         JpaSpecificationExecutor<SalesOrder> {
+
+    /** Serializa alterações do mesmo registro antes de consultar os dados dependentes. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<SalesOrder> findForUpdateById(Long id);
 
     /**
      * Busca um pedido pelo código formatado decomposto nos campos

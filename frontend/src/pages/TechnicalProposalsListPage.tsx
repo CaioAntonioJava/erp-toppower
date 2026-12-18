@@ -32,6 +32,7 @@ import {
   TECHNICAL_PROPOSAL_STATUS_LABELS,
 } from '../types/technicalProposal'
 import type { PagedResponse } from '../types/api'
+import { formatDate } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos os status' },
@@ -44,17 +45,6 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
 
 export function TechnicalProposalsListPage() {
   const navigate = useNavigate()

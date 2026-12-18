@@ -3,6 +3,18 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog.tsx'
 
 describe('ConfirmDialog', () => {
+  it('exibe o campo adicional e bloqueia a confirmação quando solicitado', () => {
+    const confirmar = vi.fn()
+    render(
+      <ConfirmDialog open title="Estornar?" confirmDisabled onConfirm={confirmar} onClose={vi.fn()}>
+        <input aria-label="Motivo" />
+      </ConfirmDialog>,
+    )
+    expect(screen.getByRole('textbox', { name: 'Motivo' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(confirmar).not.toHaveBeenCalled()
+  })
+
   it('não renderiza quando open=false', () => {
     render(
       <ConfirmDialog open={false} title="Confirmar" onConfirm={vi.fn()} onClose={vi.fn()} />,

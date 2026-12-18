@@ -251,7 +251,11 @@ public final class ReceivableMapper {
                 p.getAmount(),
                 p.getPaymentDate(),
                 p.getNotes(),
-                p.getCreatedAt()
+                p.getCreatedAt(),
+                p.getCreatedBy(),
+                p.getEstornadoEm(),
+                p.getEstornadoPor(),
+                p.getMotivoEstorno()
         );
     }
 

@@ -15,7 +15,11 @@
  *
  * Quando há vírgula, os pontos são tratados como separador de milhar
  * (removidos) e a vírgula vira o separador decimal. Sem vírgula, o ponto
- * é interpretado como separador decimal (formato inglês) ou inteiro.
+ * é interpretado como separador decimal (formato inglês) ou inteiro —
+ * exceto o caso ambíguo (ex.: "1.500"), em que o ponto segue grupos de
+ * exatamente 3 dígitos e pode ser tanto milhar (pt-BR) quanto decimal
+ * (en-US). Rejeita o valor para o formulário acusar erro, em vez de
+ * interpretar silenciosamente como 1,5.
  */
 export function parseNumber(value: string): number | null {
   const trimmed = value.trim()
@@ -25,6 +29,8 @@ export function parseNumber(value: string): number | null {
     // Formato brasileiro: "." separa milhares, "," separa decimais.
     normalized = trimmed.replace(/\./g, '').replace(',', '.')
   } else {
+    // Ambíguo ("1.500"/"1.500.000"): milhar em pt-BR ou decimal em en-US.
+    if (/^\d{1,3}(\.\d{3})+$/.test(trimmed)) return null
     // Sem vírgula: "." como decimal (inglês) ou valor inteiro.
     normalized = trimmed
   }

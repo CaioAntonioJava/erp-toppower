@@ -5,10 +5,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,6 +76,24 @@ class ImageEmbedderTest {
 
         assertNotNull(dataUri);
         assertTrue(dataUri.startsWith("data:image/png;base64,"), "Prefixo errado: " + dataUri.substring(0, Math.min(40, dataUri.length())));
+    }
+
+    @Test
+    void recortaSomenteAsMargensTransparentesDaCopiaDoLogo() throws IOException {
+        var arquivo = tempDir.resolve("logos/logo.png");
+        var imagem = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        imagem.setRGB(10, 40, 0xff123456);
+        imagem.setRGB(89, 59, 0x80123456);
+        ImageIO.write(imagem, "png", arquivo.toFile());
+        byte[] original = Files.readAllBytes(arquivo);
+
+        String dados = embedder.toDataUri("/logos/logo.png").split(",", 2)[1];
+        var logo = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(dados)));
+        assertEquals(80, logo.getWidth());
+        assertEquals(20, logo.getHeight());
+        assertEquals(imagem.getRGB(10, 40), logo.getRGB(0, 0));
+        assertEquals(imagem.getRGB(89, 59), logo.getRGB(79, 19));
+        assertArrayEquals(original, Files.readAllBytes(arquivo));
     }
 
     @Test

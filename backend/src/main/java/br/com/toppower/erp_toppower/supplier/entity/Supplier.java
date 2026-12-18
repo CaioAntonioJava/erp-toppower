@@ -14,6 +14,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -29,7 +30,10 @@ import lombok.Setter;
  * verificadores).</p>
  */
 @Entity
-@Table(name = "suppliers")
+@Table(name = "suppliers",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_suppliers_org_tax_id",
+                columnNames = {"organization_id", "tax_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -56,9 +60,7 @@ public class Supplier extends OrganizationScopedEntity {
      * Obrigatório e único. Validado por {@link ValidCnpj}.
      */
     @ValidCnpj(message = "CNPJ inválido (dígitos verificadores incorretos ou formato incorreto)")
-    // unique = true removido: a unicidade agora é por Organization
-    // (uk_suppliers_org_tax_id em V22). O Hibernate ddl-auto=update criaria
-    // um índice UNIQUE global que conflitaria com a constraint composta.
+    // A restrição da tabela garante a unicidade do documento por organização.
     @Column(name = "tax_id", nullable = false, length = 20)
     private String taxId;
 
