@@ -129,8 +129,12 @@ export function SellerFormPage() {
           </h1>
           {mode === 'view' && seller ? (
             <div className="mt-1 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-              <span className="font-mono text-xs">{seller.cpf}</span>
-              <span aria-hidden>•</span>
+              {seller.cpf && (
+                <>
+                  <span className="font-mono text-xs">{seller.cpf}</span>
+                  <span aria-hidden>•</span>
+                </>
+              )}
               <RegistrationStatusBadge status={seller.status} />
             </div>
           ) : mode === 'create' ? (

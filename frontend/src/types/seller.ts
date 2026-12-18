@@ -11,9 +11,9 @@ export type { RegistrationStatus }
 export interface SellerResponse {
   id: number
   name: string
-  email: string
-  phone: string
-  cpf: string
+  email: string | null
+  phone: string | null
+  cpf: string | null
   /** Percentual de comissão (0,00% a 100,00%). */
   commissionRate: number | null
   status: RegistrationStatus
@@ -26,14 +26,14 @@ export interface SellerResponse {
 /** Corpo de POST /api/v1/sellers. */
 export interface SellerCreateRequest {
   name: string
-  email: string
-  phone: string
-  cpf: string
+  email?: string | null
+  phone?: string | null
+  cpf?: string | null
   commissionRate?: number | null
   status?: RegistrationStatus
 }
 
-/** Corpo de PATCH /api/v1/sellers/{id}. Campos opcionais. */
+/** No PATCH, uma string vazia remove o CPF, telefone ou e-mail anterior. */
 export interface SellerUpdateRequest {
   name?: string
   email?: string

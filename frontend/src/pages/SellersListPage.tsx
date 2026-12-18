@@ -230,10 +230,10 @@ export function SellersListPage() {
                         ) : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
-                        {s.cpf}
+                        {s.cpf ?? '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {s.email}
+                        {s.email ?? '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
                         {s.commissionRate != null
