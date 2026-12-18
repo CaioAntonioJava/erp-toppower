@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 public class SellerService {
@@ -27,10 +28,10 @@ public class SellerService {
 
     @Transactional
     public SellerResponse create(SellerCreateRequest request) {
-        if (sellerRepository.existsByCpf(request.cpf())) {
+        if (request.cpf() != null && sellerRepository.existsByCpf(request.cpf())) {
             throw new DuplicateSellerCpfException(request.cpf());
         }
-        if (sellerRepository.existsByEmail(request.email())) {
+        if (request.email() != null && sellerRepository.existsByEmail(request.email())) {
             throw new DuplicateSellerEmailException(request.email());
         }
         Seller seller = SellerMapper.toEntity(request);
@@ -88,16 +89,14 @@ public class SellerService {
         Seller seller = sellerRepository.findById(id)
                 .orElseThrow(() -> new SellerNotFoundException(id));
 
-        if (request.cpf() != null && !request.cpf().equals(seller.getCpf())) {
-            if (sellerRepository.existsByCpf(request.cpf())) {
-                throw new DuplicateSellerCpfException(request.cpf());
-            }
+        if (StringUtils.hasText(request.cpf()) && !request.cpf().equals(seller.getCpf())
+                && sellerRepository.existsByCpf(request.cpf())) {
+            throw new DuplicateSellerCpfException(request.cpf());
         }
 
-        if (request.email() != null && !request.email().equals(seller.getEmail())) {
-            if (sellerRepository.existsByEmail(request.email())) {
-                throw new DuplicateSellerEmailException(request.email());
-            }
+        if (StringUtils.hasText(request.email()) && !request.email().equals(seller.getEmail())
+                && sellerRepository.existsByEmail(request.email())) {
+            throw new DuplicateSellerEmailException(request.email());
         }
 
         SellerMapper.applyUpdate(seller, request);

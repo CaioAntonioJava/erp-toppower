@@ -2,6 +2,7 @@ package br.com.toppower.erp_toppower.seller.entity;
 
 import br.com.toppower.erp_toppower.person.entity.BasePerson;
 import br.com.toppower.erp_toppower.seller.enums.SellerStatus;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -39,6 +40,8 @@ import java.math.BigDecimal;
  * da persistência inicial.</p>
  */
 @Entity
+@AttributeOverride(name = "cpf", column = @Column(name = "cpf", length = 14))
+@AttributeOverride(name = "email", column = @Column(name = "email", length = 150))
 @Table(name = "sellers",
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_sellers_org_cpf",

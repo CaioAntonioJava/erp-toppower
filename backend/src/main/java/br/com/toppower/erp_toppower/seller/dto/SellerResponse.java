@@ -17,20 +17,17 @@ public record SellerResponse(
                 requiredMode = Schema.RequiredMode.REQUIRED)
         String name,
 
-        @Schema(description = "E-mail de contato do vendedor.",
-                requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "E-mail de contato do vendedor.", nullable = true)
         String email,
 
-        @Schema(description = "Telefone de contato.",
-                requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Telefone de contato.", nullable = true)
         String phone,
 
-        @Schema(description = "CPF único do vendedor.",
-                requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "CPF único do vendedor.", nullable = true)
         String cpf,
 
         @Schema(description = "Percentual de comissão do vendedor (ex: 5.50 = 5,50%).",
-                example = "5.50", requiredMode = Schema.RequiredMode.REQUIRED)
+                example = "5.50", nullable = true)
         BigDecimal commissionRate,
 
         @Schema(description = "Status atual do vendedor.",

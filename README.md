@@ -179,6 +179,8 @@ Na primeira vez o Docker baixa as imagens base, compila o backend (Maven) e o fr
 
 O Hibernate cria as tabelas, os índices e as restrições das entidades. Em seguida, o Spring executa `V1__organizacoes_iniciais.sql`, que cadastra a Top Power Engenharia e a Top Power Materiais por CNPJ. O script preserva os cadastros existentes e pode ser executado novamente.
 
+Em bancos existentes, `V2__campos_opcionais_vendedores.sql` permite deixar o CPF e o e-mail de vendedores em branco. Apenas o nome completo é obrigatório no cadastro de vendedores.
+
 O bootstrap cria o administrador global `admin@toppower.com.br` e o gerente `caio@toppower.com.br`, com acesso às duas empresas. Os demais cadastros e lançamentos começam vazios. Para criar os usuários por outro processo, defina `APP_BOOTSTRAP_ENABLED=false`.
 
 Quando a tabela de CEPs está vazia, o backend importa automaticamente a base de referência incluída no projeto. O preenchimento de endereços fica disponível ao fim da carga. Para conferir o total, use `GET /api/v1/ceps/count` como administrador. Para optar pela carga manual, defina `CEP_AUTO_IMPORT=false` e use `POST /api/v1/ceps/import` como administrador.

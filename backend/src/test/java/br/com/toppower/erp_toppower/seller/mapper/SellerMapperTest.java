@@ -91,6 +91,22 @@ class SellerMapperTest {
     }
 
     @Test
+    void applyUpdate_removeOpcionaisEmBrancoEPreservaCamposOmitidos() {
+        Seller vendedor = new Seller();
+        vendedor.setName("Ana Silva");
+        vendedor.setEmail("ana@example.com");
+        vendedor.setPhone("11999999999");
+        vendedor.setCpf("52998224725");
+
+        SellerMapper.applyUpdate(vendedor, new SellerUpdateRequest(null, " ", "", "", null, null));
+
+        assertEquals("Ana Silva", vendedor.getName());
+        assertNull(vendedor.getEmail());
+        assertNull(vendedor.getPhone());
+        assertNull(vendedor.getCpf());
+    }
+
+    @Test
     void applyUpdate_camposNulos_naoAltera() {
         Seller seller = new Seller();
         seller.setName("Original");
