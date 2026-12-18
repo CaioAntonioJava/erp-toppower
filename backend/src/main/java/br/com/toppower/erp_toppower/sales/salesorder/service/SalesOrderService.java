@@ -347,7 +347,7 @@ public class SalesOrderService {
 
     @Transactional
     public SalesOrderResponse update(Long id, SalesOrderUpdateRequest request) {
-        SalesOrder o = salesOrderRepository.findById(id)
+        SalesOrder o = salesOrderRepository.findForUpdateById(id)
                 .orElseThrow(() -> new SalesOrderNotFoundException(id));
 
         if (isImmutable(o.getStatus())) {
@@ -418,7 +418,7 @@ public class SalesOrderService {
      */
     @Transactional
     public SalesOrderResponse advanceStatus(Long id) {
-        SalesOrder o = salesOrderRepository.findById(id)
+        SalesOrder o = salesOrderRepository.findForUpdateById(id)
                 .orElseThrow(() -> new SalesOrderNotFoundException(id));
 
         SalesOrderStatus next = nextStatus(o.getStatus());
@@ -475,7 +475,7 @@ public class SalesOrderService {
      */
     @Transactional
     public SalesOrderResponse cancel(Long id) {
-        SalesOrder o = salesOrderRepository.findById(id)
+        SalesOrder o = salesOrderRepository.findForUpdateById(id)
                 .orElseThrow(() -> new SalesOrderNotFoundException(id));
 
         if (o.getStatus() == SalesOrderStatus.CANCELADO) {

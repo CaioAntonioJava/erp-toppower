@@ -29,10 +29,10 @@ import java.math.BigDecimal;
  * {@code reversed=true} e uma nova movimentação complementar é criada
  * ({@link MovementType#ESTORNO_SAIDA} ou
  * {@link MovementType#ESTORNO_ENTRADA}), referenciando a original via
- * {@code reversalOfUuid}. Isso impede estornos duplicados e preserva o
+ * {@code reversalOfId}. Isso impede estornos duplicados e preserva o
  * histórico completo.</p>
  *
- * <p><b>Rastreabilidade:</b> {@code source} + {@code sourceUuid} +
+ * <p><b>Rastreabilidade:</b> {@code source} + {@code sourceId} +
  * {@code sourceNumber} ligam a movimentação ao documento de origem
  * (ex.: pedido de venda), permitindo estornar todas as baixas de uma
  * venda ao cancelá-la, sem lógica duplicada no módulo de origem.</p>
@@ -40,6 +40,7 @@ import java.math.BigDecimal;
 @Entity
 @Table(name = "stock_movements",
         indexes = {
+                @Index(name = "uk_stock_reversal", columnList = "reversal_of_id", unique = true),
                 @Index(name = "idx_organization", columnList = "organization_id")
         })
 @Getter
@@ -76,7 +77,7 @@ public class StockMovement extends OrganizationScopedEntity {
     private MovementSource source;
 
     /**
-     * UUID do documento de origem (ex.: {@code SalesOrder.uuid}). Nulo
+     * ID do documento de origem (ex.: {@code SalesOrder.id}). Nulo
      * apenas para movimentações sem origem rastreável (ajustes manuais
      * avulsos futuros).
      */
