@@ -1,3 +1,5 @@
+import { chaveOperacao } from '../../lib/chaveOperacao'
+import { todayIso } from '../../lib/date'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -12,10 +14,6 @@ import type {
 import { formatBRLValue, parseNumber } from '../../lib/money'
 import { toApiError } from '../../lib/errors'
 import { formatDate } from '../../lib/format'
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 interface PayablePaymentModalProps {
   /** Conta a pagar alvo do pagamento (com parcelas). */
@@ -42,7 +40,8 @@ export function PayablePaymentModal({
 }: PayablePaymentModalProps) {
   const [installmentId, setInstallmentId] = useState<number | ''>('')
   const [amount, setAmount] = useState('')
-  const [paymentDate, setPaymentDate] = useState(todayISO())
+  const [paymentDate, setPaymentDate] = useState(todayIso())
+  const [chave, setChave] = useState(chaveOperacao)
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +61,8 @@ export function PayablePaymentModal({
     if (open) {
       setInstallmentId('')
       setAmount('')
-      setPaymentDate(todayISO())
+      setPaymentDate(todayIso())
+      setChave(chaveOperacao())
       setNotes('')
       setError(null)
     }
@@ -104,6 +104,7 @@ export function PayablePaymentModal({
     setError(null)
     try {
       const payload: PayablePaymentRequest = {
+        chaveOperacao: chave,
         amount: value,
         paymentDate,
         notes: notes || null,

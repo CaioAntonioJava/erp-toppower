@@ -35,6 +35,10 @@ export interface ReceivableInstallmentPreviewResponse {
 
 /** Pagamento avulso de uma conta a receber. */
 export interface ReceivablePaymentResponse {
+  createdBy: string | null
+  estornadoEm: string | null
+  estornadoPor: string | null
+  motivoEstorno: string | null
   id: number
   /** ID da parcela vinculada, se aplicável. */
   installmentId: number | null
@@ -135,6 +139,7 @@ export interface ReceivableUpdateRequest {
 
 /** Corpo de POST /api/v1/accounts-receivable/{id}/installments/{installmentId}/payments. */
 export interface ReceivablePaymentRequest {
+  chaveOperacao: string
   amount: number
   /** Data do pagamento (yyyy-MM-dd). */
   paymentDate: string

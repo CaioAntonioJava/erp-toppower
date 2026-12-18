@@ -1,10 +1,11 @@
+import { todayIso } from '../lib/date'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Check,
   DollarSign,
   Layers,
-  Trash2,
+  Undo2,
 } from 'lucide-react'
 import { BackButton } from '../components/ui/BackButton'
 import { PAYMENT_CONDITION_OPTIONS } from '../types/quotation'
@@ -54,10 +55,6 @@ const SOURCE_LABEL: Record<ReceivableSource, string> = {
   CONTRACT: 'Contrato',
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 interface FieldErrors {
   description?: string
   value?: string
@@ -78,7 +75,7 @@ export function ReceivableFormPage() {
   // --- Form (modo criação manual OU edição de campos editáveis) ---
   const [description, setDescription] = useState('')
   const [valueStr, setValueStr] = useState('')
-  const [dueDate, setDueDate] = useState(todayISO())
+  const [dueDate, setDueDate] = useState(todayIso())
   const [paymentCondition, setPaymentCondition] = useState<PaymentCondition | ''>(
     '',
   )
@@ -113,7 +110,7 @@ export function ReceivableFormPage() {
   const [generateOpen, setGenerateOpen] = useState(false)
   const [generating, setGenerating] = useState(false)
 
-  // --- Modal de remover pagamento ---
+  const [motivo, setMotivo] = useState('')
   const [removePayTarget, setRemovePayTarget] =
     useState<{ paymentId: number; amount: number } | null>(null)
   const [removingPay, setRemovingPay] = useState(false)
@@ -158,7 +155,7 @@ export function ReceivableFormPage() {
         const result = await previewInstallments({
           paymentCondition,
           value: previewValue,
-          baseDate: todayISO(),
+          baseDate: todayIso(),
         })
         if (!cancelled) setPreview(result)
       } catch {
@@ -259,10 +256,10 @@ export function ReceivableFormPage() {
   }
 
   async function handleRemovePayment() {
-    if (!receivable || !removePayTarget) return
+    if (!receivable || !removePayTarget || !motivo.trim() || removingPay) return
     setRemovingPay(true)
     try {
-      const updated = await removePayment(receivable.id, removePayTarget.paymentId)
+      const updated = await removePayment(receivable.id, removePayTarget.paymentId, motivo.trim())
       setReceivable(updated)
       setRemovePayTarget(null)
     } catch (err) {
@@ -360,7 +357,7 @@ export function ReceivableFormPage() {
     receivable.status === 'ABERTO' &&
     receivable.installmentsCount === 1 &&
     receivable.paidAmount === 0 &&
-    receivable.payments.length === 0 &&
+    receivable.payments.every((p) => p.estornadoEm) &&
     receivable.paymentCondition != null
 
   return (
@@ -689,7 +686,7 @@ export function ReceivableFormPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {receivable.payments.map((p) => (
-                      <tr key={p.id}>
+                      <tr key={p.id} className={p.estornadoEm ? 'bg-amber-50/50 dark:bg-amber-950/20' : undefined}>
                         <td className="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
                           {formatDate(p.paymentDate, '—')}
                         </td>
@@ -697,21 +694,33 @@ export function ReceivableFormPage() {
                           {p.installmentNumber || '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right text-emerald-700 dark:text-emerald-400">
-                          R$ {formatBRLValue(p.amount)}
+                          <span className={p.estornadoEm ? 'text-slate-500 line-through' : undefined}>
+                            R$ {formatBRLValue(p.amount)}
+                          </span>
                         </td>
                         <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                           {p.notes ?? '—'}
+                          {p.createdBy && <div className="text-xs">Registrado por {p.createdBy}</div>}
+                          {p.estornadoEm && (
+                            <div className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                              Estornado em {new Date(p.estornadoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
+                              {p.estornadoPor && ` por ${p.estornadoPor}`} — {p.motivoEstorno}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right">
-                          {receivable.status !== 'CANCELADO' ? (
+                          {!p.estornadoEm && receivable.status !== 'CANCELADO' ? (
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => setRemovePayTarget({ paymentId: p.id, amount: p.amount })}
-                              title="Remover pagamento"
-                              aria-label="Remover pagamento"
+                              onClick={() => {
+                                setMotivo('')
+                                setRemovePayTarget({ paymentId: p.id, amount: p.amount })
+                              }}
+                              title="Estornar pagamento"
+                              aria-label="Estornar pagamento"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Undo2 className="h-4 w-4" />
                             </Button>
                           ) : null}
                         </td>
@@ -797,20 +806,30 @@ export function ReceivableFormPage() {
 
       <ConfirmDialog
         open={removePayTarget != null}
-        title="Remover pagamento?"
+        title="Estornar pagamento?"
         description={
           removePayTarget
-            ? `O pagamento de R$ ${formatBRLValue(removePayTarget.amount)} será removido e o saldo devedor da parcela e da conta serão recalculados.`
+            ? `O pagamento de R$ ${formatBRLValue(removePayTarget.amount)} será estornado. O lançamento continuará no histórico e os saldos serão recalculados.`
             : ''
         }
-        confirmText="Remover"
+        confirmText="Estornar"
+        confirmDisabled={!motivo.trim()}
         confirmVariant="danger"
         isLoading={removingPay}
         onConfirm={handleRemovePayment}
         onClose={() => {
           if (!removingPay) setRemovePayTarget(null)
         }}
-      />
+      >
+        <Input
+          label="Motivo do estorno"
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          maxLength={500}
+          disabled={removingPay}
+          required
+        />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmCancel}
