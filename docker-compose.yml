@@ -16,7 +16,9 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_NAME:-erp-toppower-api}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Defina DB_ROOT_PASSWORD no .env}
+      MYSQL_USER: ${DB_USERNAME:-erp_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
     # Encoding/collation necessárias para pt_BR (acentuação).
     # Nota: MYSQL_CHARSET/MYSQL_COLLATION não são env vars válidas na
     # imagem oficial MySQL; usa-se command para isso.
@@ -48,7 +50,7 @@ services:
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-erp-toppower-api}
-      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_USERNAME: ${DB_USERNAME:-erp_app}
       DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
       # JWT
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
