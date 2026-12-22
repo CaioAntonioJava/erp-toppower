@@ -50,6 +50,8 @@ import br.com.toppower.erp_toppower.receivable.exception.ReceivableNotFoundExcep
 import br.com.toppower.erp_toppower.receivable.exception.ReceivablePaymentNotFoundException;
 import br.com.toppower.erp_toppower.sales.quotation.exception.InvalidQuotationClientException;
 import br.com.toppower.erp_toppower.sales.quotation.exception.QuotationBusinessException;
+import br.com.toppower.erp_toppower.purchase.exception.NfeImportException;
+import br.com.toppower.erp_toppower.sales.technicalproposal.exception.TechnicalProposalBusinessException;
 import br.com.toppower.erp_toppower.sales.quotation.exception.QuotationClientNotFoundException;
 import br.com.toppower.erp_toppower.sales.quotation.exception.QuotationNotFoundException;
 import br.com.toppower.erp_toppower.sales.salesorder.exception.InvalidSalesOrderClientException;
@@ -163,6 +165,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CepNotFoundException.class)
     public ResponseEntity<ApiError> handleCepNotFound(CepNotFoundException ex) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(NfeImportException.class)
+    public ResponseEntity<ApiError> tratarImportacaoNfe(NfeImportException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(TechnicalProposalBusinessException.class)
+    public ResponseEntity<ApiError> tratarPropostaTecnica(TechnicalProposalBusinessException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
