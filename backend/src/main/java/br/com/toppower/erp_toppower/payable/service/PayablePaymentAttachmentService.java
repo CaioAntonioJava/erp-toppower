@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -16,13 +18,13 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.LinkOption;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Serviço responsável por salvar/carregar/remover comprovantes de
+ * Serviço responsável por salvar e carregar comprovantes de
  * pagamento (receipts) anexados a pagamentos de contas a pagar.
  *
  * <p>Os arquivos são gravados em disco sob
@@ -63,7 +65,7 @@ public class PayablePaymentAttachmentService {
     public String save(Long paymentId, MultipartFile file) {
         validate(file);
 
-        PayablePayment payment = paymentRepository.findById(paymentId)
+        PayablePayment payment = paymentRepository.buscarParaComprovante(paymentId)
                 .orElseThrow(() -> new PayableBusinessException(
                         "Pagamento não encontrado: " + paymentId));
 
@@ -71,21 +73,34 @@ public class PayablePaymentAttachmentService {
         String extension = FilenameUtils.getExtension(originalName);
         String storedName = "receipt-" + paymentId + "-" + UUID.randomUUID() + "." + extension;
 
+        if (payment.getReceiptUrl() != null || payment.getEstornadoEm() != null) {
+            throw new PayableBusinessException("Este pagamento não aceita um novo comprovante.");
+        }
+        Path destino = receiptsDirectory().resolve(storedName);
         try {
-            Path targetDir = receiptsDirectory();
-            Files.createDirectories(targetDir);
-            Path targetFile = targetDir.resolve(storedName).normalize();
-            if (!targetFile.startsWith(targetDir)) {
-                throw new PayableBusinessException("Nome de arquivo inválido.");
-            }
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, targetFile, StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(destino.getParent());
+            Files.createFile(destino);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        try {
+                            Files.deleteIfExists(destino);
+                        } catch (IOException ex) {
+                            log.warn("Não foi possível desfazer a gravação do comprovante {}", storedName, ex);
+                        }
+                    }
+                }
+            });
+            try (InputStream in = file.getInputStream(); var out = Files.newOutputStream(destino)) {
+                in.transferTo(out);
             }
         } catch (IOException ex) {
-            log.error("Falha ao gravar comprovante do pagamento {}: {}", paymentId, ex.getMessage(), ex);
+            log.error("Falha ao gravar comprovante do pagamento {}", paymentId, ex);
             throw new PayableBusinessException("Falha ao gravar o arquivo. Tente novamente.");
         }
 
+        payment.setNomeComprovante(storedName);
         String receiptUrl = "/api/v1/accounts-payable/payments/" + paymentId + "/receipt";
         payment.setReceiptUrl(receiptUrl);
         paymentRepository.save(payment);
@@ -97,67 +112,38 @@ public class PayablePaymentAttachmentService {
      */
     @Transactional(readOnly = true)
     public LoadedFile loadFile(Long paymentId) {
-        PayablePayment payment = paymentRepository.findById(paymentId)
+        PayablePayment payment = paymentRepository.buscarParaComprovante(paymentId)
                 .orElseThrow(() -> new PayableBusinessException(
                         "Pagamento não encontrado: " + paymentId));
         if (payment.getReceiptUrl() == null) {
             throw new PayableBusinessException(
                     "Pagamento " + paymentId + " não possui comprovante.");
         }
-        // O storedName é derivado do paymentId — busca o arquivo no disco.
         try {
-            Path targetDir = receiptsDirectory();
-            // Procura qualquer arquivo que comece com "receipt-" + paymentId + "-"
-            try (var files = Files.list(targetDir)) {
-                var match = files
-                        .filter(f -> f.getFileName().toString().startsWith("receipt-" + paymentId + "-"))
-                        .findFirst();
-                if (match.isEmpty()) {
-                    throw new PayableBusinessException("Arquivo de comprovante não encontrado.");
+            Path pasta = receiptsDirectory();
+            String nome = payment.getNomeComprovante();
+            String prefixo = "receipt-" + paymentId + "-";
+            if (nome == null) {
+                // Legado sem nome salvo. Nunca escolha arbitrariamente entre dois arquivos.
+                try (var arquivos = Files.list(pasta)) {
+                    var candidatos = arquivos.map(a -> a.getFileName().toString())
+                            .filter(n -> n.startsWith(prefixo)).limit(2).toList();
+                    if (candidatos.size() != 1) {
+                        throw new PayableBusinessException("Comprovante ausente ou ambíguo.");
+                    }
+                    nome = candidatos.get(0);
                 }
-                Path targetFile = match.get().normalize();
-                if (!targetFile.startsWith(targetDir)) {
-                    throw new PayableBusinessException("Arquivo inválido.");
-                }
-                byte[] bytes = Files.readAllBytes(targetFile);
-                String contentType = detectContentType(targetFile);
-                return new LoadedFile(targetFile.getFileName().toString(), contentType, bytes);
             }
+            Path arquivo = pasta.resolve(nome).normalize();
+            if (!nome.startsWith(prefixo) || !pasta.equals(arquivo.getParent())
+                    || !Files.isRegularFile(arquivo, LinkOption.NOFOLLOW_LINKS)) {
+                throw new PayableBusinessException("Arquivo de comprovante inválido.");
+            }
+            return new LoadedFile(nome, detectContentType(arquivo), Files.readAllBytes(arquivo));
         } catch (IOException ex) {
-            log.error("Falha ao ler comprovante do pagamento {}: {}", paymentId, ex.getMessage(), ex);
+            log.error("Falha ao ler comprovante do pagamento {}", paymentId, ex);
             throw new PayableBusinessException("Falha ao ler o arquivo.");
         }
-    }
-
-    /**
-     * Remove o comprovante de pagamento (arquivo em disco + referência).
-     */
-    @Transactional
-    public void delete(Long paymentId) {
-        PayablePayment payment = paymentRepository.findById(paymentId)
-                .orElseThrow(() -> new PayableBusinessException(
-                        "Pagamento não encontrado: " + paymentId));
-        if (payment.getReceiptUrl() == null) {
-            return;
-        }
-        try {
-            Path targetDir = receiptsDirectory();
-            try (var files = Files.list(targetDir)) {
-                var match = files
-                        .filter(f -> f.getFileName().toString().startsWith("receipt-" + paymentId + "-"))
-                        .findFirst();
-                if (match.isPresent()) {
-                    Path targetFile = match.get().normalize();
-                    if (targetFile.startsWith(targetDir)) {
-                        Files.deleteIfExists(targetFile);
-                    }
-                }
-            }
-        } catch (IOException ex) {
-            log.warn("Falha ao remover comprovante do pagamento {}: {}", paymentId, ex.getMessage());
-        }
-        payment.setReceiptUrl(null);
-        paymentRepository.save(payment);
     }
 
     private void validate(MultipartFile file) {

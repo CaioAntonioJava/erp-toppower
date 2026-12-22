@@ -24,15 +24,14 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Importador do CSV de CEPs para a tabela {@code ceps}, via
- * {@link JdbcTemplate#batchUpdate} com {@code INSERT IGNORE} —
- * performatico para ~850 mil registros.
+ * Importa o CSV para a tabela {@code ceps} com um {@code INSERT IGNORE} por lote.
  *
  * <p><strong>Suporta dois formatos (deteccao automatica):</strong></p>
  * <ol>
@@ -51,8 +50,8 @@ import java.util.regex.Pattern;
  *   <li>caminho absoluto no filesystem (ex.: {@code C:/base/ceps.csv})</li>
  * </ul>
  *
- * <p>Disparado por um ADMIN via {@code POST /api/v1/ceps/import}. A base
- * persiste entre reinicios (ddl-auto=update).</p>
+ * <p>A carga ocorre na inicialização quando a tabela está vazia ou por solicitação
+ * de um administrador em {@code POST /api/v1/ceps/import}.</p>
  */
 @Service
 public class CepImportService {
@@ -127,10 +126,6 @@ public class CepImportService {
         long totalLines = 0;
         long imported = 0;
         long errors = 0;
-        long duplicatesIgnored = 0;
-
-        String sql = "INSERT IGNORE INTO ceps (cep, street, neighborhood, city, state, latitude, longitude) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         try (BufferedReader reader = openReader(csvPath)) {
             String firstLine = reader.readLine();
@@ -147,7 +142,9 @@ public class CepImportService {
                     : Map.of("cep", 0, "state", 1, "city", 2, "neighborhood", 3, "street", 4);
             requireColumn(colIndex, "cep");
 
-            List<Object[]> batch = new ArrayList<>(batchSize);
+            // Cada linha usa 7 parâmetros. Mantém o lote abaixo do limite do MySQL.
+            int tamanhoLote = Math.min(batchSize, 65535 / 7);
+            List<Object[]> batch = new ArrayList<>(tamanhoLote);
 
             // Se a 1a linha nao e header, ela e um registro valido — processa.
             String line = hasHeader ? reader.readLine() : firstLine;
@@ -159,11 +156,8 @@ public class CepImportService {
                         errors++;
                     } else {
                         batch.add(row);
-                        if (batch.size() >= batchSize) {
-                            int[] results = jdbcTemplate.batchUpdate(sql, batch);
-                            int inserted = countInserted(results);
-                            imported += inserted;
-                            duplicatesIgnored += batch.size() - inserted;
+                        if (batch.size() >= tamanhoLote) {
+                            imported += inserirLote(batch);
                             batch.clear();
                         }
                     }
@@ -171,15 +165,13 @@ public class CepImportService {
                 line = reader.readLine();
             }
             if (!batch.isEmpty()) {
-                int[] results = jdbcTemplate.batchUpdate(sql, batch);
-                int inserted = countInserted(results);
-                imported += inserted;
-                duplicatesIgnored += batch.size() - inserted;
+                imported += inserirLote(batch);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Erro ao ler o CSV: " + e.getMessage(), e);
         }
 
+        long duplicatesIgnored = totalLines - errors - imported;
         long durationMs = System.currentTimeMillis() - start;
         log.info("Importacao de CEPs concluida: {} lidos, {} inseridos, {} duplicados, {} erros, {} ms.",
                 totalLines, imported, duplicatesIgnored, errors, durationMs);
@@ -292,15 +284,18 @@ public class CepImportService {
         }
     }
 
-    /** Conta quantos INSERTs foram efetivos (1) vs. ignorados (0). */
-    private int countInserted(int[] results) {
-        int count = 0;
-        for (int r : results) {
-            if (r >= 1 || r == java.sql.Statement.SUCCESS_NO_INFO) {
-                count++;
+    /** Envia o lote em uma única operação e retorna apenas as linhas efetivamente inseridas. */
+    private int inserirLote(List<Object[]> lote) {
+        String sql = "INSERT IGNORE INTO ceps (cep, street, neighborhood, city, state, latitude, longitude) "
+                + "VALUES " + String.join(",", Collections.nCopies(lote.size(), "(?, ?, ?, ?, ?, ?, ?)"));
+        return jdbcTemplate.update(sql, ps -> {
+            int indice = 1;
+            for (Object[] linha : lote) {
+                for (Object valor : linha) {
+                    ps.setObject(indice++, valor);
+                }
             }
-        }
-        return count;
+        });
     }
 
     /**

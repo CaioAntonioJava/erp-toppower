@@ -1,485 +1,249 @@
 package br.com.toppower.erp_toppower.sales.pdf;
 
+import br.com.toppower.erp_toppower.contract.dto.ContractClauseResponse;
+import br.com.toppower.erp_toppower.contract.dto.ContractResponse;
+import br.com.toppower.erp_toppower.contract.enums.ContractStatus;
+import br.com.toppower.erp_toppower.sales.quotation.dto.QuotationItemResponse;
+import br.com.toppower.erp_toppower.sales.quotation.dto.QuotationResponse;
+import br.com.toppower.erp_toppower.sales.quotation.enums.DiscountType;
 import br.com.toppower.erp_toppower.sales.quotation.enums.FreightType;
 import br.com.toppower.erp_toppower.sales.quotation.enums.PaymentCondition;
 import br.com.toppower.erp_toppower.sales.quotation.enums.QuotationStatus;
+import br.com.toppower.erp_toppower.sales.salesorder.dto.SalesOrderItemResponse;
+import br.com.toppower.erp_toppower.sales.salesorder.dto.SalesOrderResponse;
+import br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus;
+import br.com.toppower.erp_toppower.sales.technicalproposal.dto.TechnicalProposalConditionResponse;
+import br.com.toppower.erp_toppower.sales.technicalproposal.dto.TechnicalProposalResponse;
+import br.com.toppower.erp_toppower.sales.technicalproposal.dto.TechnicalProposalServiceItemResponse;
+import br.com.toppower.erp_toppower.sales.technicalproposal.enums.TechnicalProposalStatus;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.thymeleaf.TemplateEngine;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
-/**
- * Teste de fumaça do {@link SalesPdfService} — renderiza cada um dos
- * 3 templates (quotation, technical-proposal, sales-order) com um
- * modelo mínimo e verifica que o PDF resultante começa com a assinatura
- * {@code %PDF-}.
- *
- * <p>Útil para detectar regressões nos templates (referências a campos
- * inexistentes, chamadas NPE em enums nulos, fragmentos não resolvidos,
- * etc.).</p>
- *
- * <p><b>Configuração do TemplateEngine:</b> usamos
- * {@link SpringTemplateEngine} para garantir que o Thymeleaf 3.1+ use
- * SpEL (não OGNL) na avaliação de expressões — espelhando o que o
- * Spring Boot auto-configura em produção. Instanciar {@code new
- * TemplateEngine()} puro faz o Thymeleaf cair no padrão legado (OGNL),
- * que não está mais no classpath a partir do Thymeleaf 3.1.</p>
- */
+/** Renderiza os DTOs da API com o mesmo mecanismo de templates usado em produção. */
+@ParameterizedClass
+@ValueSource(booleans = {false, true})
 class SalesPdfServiceTest {
 
+    @Parameter
+    boolean materiais;
+
+    private static final LocalDate DATA = LocalDate.of(2026, 12, 14);
+    private static final String CLIENTE = "Indústria de Equipamentos e Soluções em Automação Industrial Ltda.";
+    private final Map<String, Object> modelo = new HashMap<>();
     private SalesPdfService service;
 
     @BeforeEach
-    void setUp() {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+    void configurar() {
+        var resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
         resolver.setTemplateMode(TemplateMode.HTML);
         resolver.setCharacterEncoding("UTF-8");
         resolver.setCacheable(false);
-
-        TemplateEngine engine = new SpringTemplateEngine();
+        var engine = new SpringTemplateEngine();
         engine.setTemplateResolver(resolver);
         service = new SalesPdfService(engine);
+
+        modelo.put("issuer", materiais ? new IssuerView(
+                "TOP POWER MATERIAIS LTDA ME", "TOP POWER MATERIAIS", "59530698000108",
+                "671.700.534.116", "62965010", "(19) 0000-0000", "contato@example.com", null, null,
+                List.of("Rua João Ravagnani, 36", "Jardim Residencial Ravagnani", "Sumaré/SP - CEP 13171-456"))
+                : new IssuerView(
+                "TOP POWER ENGENHARIA E COMÉRCIO DE MATERIAIS ELÉTRICOS LTDA.",
+                "Top Power Engenharia", "13.433.616/0001-06", "000.000.000.000", "12345",
+                "(19) 0000-0000", "contato@example.com", null, null,
+                List.of("Av. das Indústrias, 120", "Distrito Industrial", "Sumaré/SP - CEP 13000-000")));
+        modelo.put("productNames", Map.of(
+                1L, "Disjuntor termomagnético tripolar 63 A - curva C",
+                2L, "Quadro de distribuição de sobrepor para 36 disjuntores com barramento trifásico",
+                3L, "Cabo de cobre flexível 750 V - 6 mm²"));
+        modelo.put("productCodes", Map.of(1L, "DIS-063", 2L, "QD-036", 3L, "CAB-006"));
     }
 
     @Test
-    void renderQuotationPdf_producesValidPdf() {
-        Map<String, Object> model = baseModel();
-        // Usamos um record-like via Map com todas as chaves esperadas pelo
-        // template (incluindo as nullable) — SpEL precisa que as propriedades
-        // existam, mesmo com valor null. Em produção, o QuotationResponse é
-        // um record Java e funciona nativamente.
-        QuotationLike quotation = new QuotationLike(
-                1500L,
-                LocalDate.of(2026, 7, 8),
-                "Cliente Teste LTDA",
-                "EMP000001",
-                "Sr. João",
-                "Vendedor Teste",
-                QuotationStatus.ATIVA,
-                15,
-                PaymentCondition.PIX,
-                FreightType.CIF,
-                new BigDecimal("45.90"),
-                null,           // discountType
-                null,           // discount
-                "Transportadora X",
-                new BigDecimal("10.00"),
-                new BigDecimal("1000.00"),
-                new BigDecimal("1010.45"),
-                new BigDecimal("50.00"),
-                null,           // notes
-                List.of()       // items
-        );
-        model.put("quotation", quotation);
-        // Nomes com soft-break pré-computados (como QuotationPdfService faz
-        // em produção). Sem isso, o template não resolve as expressões
-        // th:utext="${clientNameHtml}".
-        model.put("clientNameHtml",
-                br.com.toppower.erp_toppower.common.util.SoftBreak.name("Cliente Teste LTDA"));
-        model.put("attentionHtml",
-                br.com.toppower.erp_toppower.common.util.SoftBreak.name("Sr. João"));
+    void propostaComercialCabeEmUmaPaginaComDescontoFreteEObservacoes() throws IOException {
+        var itens = List.of(item(1, 4, "120.00"), item(2, 1, "1520.00"), item(3, 100, "10.00"));
+        modelo.put("quotation", new QuotationResponse(
+                1L, 1500L, DATA, null, 1L, QuotationResponse.ClientType.COMPANY,
+                CLIENTE, "EMP001", "João Martins", 1L, "Ana Souza", itens,
+                DiscountType.PERCENT, new BigDecimal("5.00"), 15, PaymentCondition.BOLETO_30_DIAS,
+                "<p>Entrega mediante agendamento.<br>Materiais com garantia de fábrica.<br />"
+                        + "Atendimento de segunda a sexta.</p>",
+                FreightType.CIF, new BigDecimal("45.90"), 1L, "Transportadora Regional",
+                new BigDecimal("13.57"), QuotationStatus.ATIVA, new BigDecimal("3000.00"),
+                new BigDecimal("2895.90"), new BigDecimal("150.00"), 105, null, null, null, null));
 
-        assertProducesValidPdf("pdf/quotation", model, "cotação");
+        try (var pdf = renderizar("quotation")) {
+            assertEquals(1, pdf.getNumberOfPages());
+            String texto = texto(pdf, 1);
+            assertTrue(texto.contains("João Martins"));
+            assertTrue(texto.contains("barramento trifásico"));
+            assertTrue(texto.contains("2.895,90"));
+            assertTrue(texto.contains("garantia de fábrica"));
+            assertTrue(texto.contains("Atendimento de segunda a sexta"));
+            assertFalse(texto.contains("13,57"), "A margem é interna");
+        }
     }
 
-    /**
-     * Espelha o shape de {@code QuotationResponse} com getters estilo JavaBean.
-     * Existe porque o SpEL do Thymeleaf não consegue ler campos ausentes de
-     * um {@link HashMap} — o erro é {@code EL1008E}, mesmo quando a chave
-     * for null. Em produção o template recebe o record Java real, então
-     * essa fragilidade só afeta o teste.
-     */
-    @SuppressWarnings("unused")
-    private static class QuotationLike {
-        private final Long number;
-        private final LocalDate issueDate;
-        private final String clientName;
-        private final String clientCode;
-        private final String attention;
-        private final String sellerName;
-        private final QuotationStatus status;
-        private final Integer validityDays;
-        private final PaymentCondition paymentCondition;
-        private final FreightType freightType;
-        private final BigDecimal freightValue;
-        private final Object discountType; // DiscountType? no template só importa name()
-        private final BigDecimal discount;
-        private final String carrierName;
-        private final BigDecimal profitMargin;
-        private final BigDecimal subtotal;
-        private final BigDecimal total;
-        private final BigDecimal globalDiscountValue;
-        private final String notes;
-        private final List<?> items;
-
-        QuotationLike(Long number, LocalDate issueDate, String clientName, String clientCode,
-                      String attention, String sellerName, QuotationStatus status, Integer validityDays,
-                      PaymentCondition paymentCondition, FreightType freightType, BigDecimal freightValue,
-                      Object discountType, BigDecimal discount, String carrierName,
-                      BigDecimal profitMargin, BigDecimal subtotal, BigDecimal total,
-                      BigDecimal globalDiscountValue, String notes, List<?> items) {
-            this.number = number; this.issueDate = issueDate; this.clientName = clientName;
-            this.clientCode = clientCode; this.attention = attention; this.sellerName = sellerName;
-            this.status = status; this.validityDays = validityDays; this.paymentCondition = paymentCondition;
-            this.freightType = freightType; this.freightValue = freightValue;
-            this.discountType = discountType; this.discount = discount;
-            this.carrierName = carrierName; this.profitMargin = profitMargin;
-            this.subtotal = subtotal; this.total = total;
-            this.globalDiscountValue = globalDiscountValue;
-            this.notes = notes; this.items = items;
-        }
-
-        public Long getNumber() { return number; }
-        public LocalDate getIssueDate() { return issueDate; }
-        public String getClientName() { return clientName; }
-        public String getClientCode() { return clientCode; }
-        public String getAttention() { return attention; }
-        public String getSellerName() { return sellerName; }
-        public QuotationStatus getStatus() { return status; }
-        public Integer getValidityDays() { return validityDays; }
-        public PaymentCondition getPaymentCondition() { return paymentCondition; }
-        public FreightType getFreightType() { return freightType; }
-        public BigDecimal getFreightValue() { return freightValue; }
-        public Object getDiscountType() { return discountType; }
-        public BigDecimal getDiscount() { return discount; }
-        public String getCarrierName() { return carrierName; }
-        public BigDecimal getProfitMargin() { return profitMargin; }
-        public BigDecimal getSubtotal() { return subtotal; }
-        public BigDecimal getTotal() { return total; }
-        public BigDecimal getGlobalDiscountValue() { return globalDiscountValue; }
-        public String getNotes() { return notes; }
-        public List<?> getItems() { return items; }
-    }
-
-    /**
-     * Espelha o shape de {@code SalesOrderResponse} com getters estilo
-     * JavaBean. Existe pelo mesmo motivo da {@link QuotationLike}: o
-     * SpEL do Thymeleaf precisa que as propriedades existam para
-     * resolver {@code order.field}. Em produção o template recebe o
-     * record real.
-     */
-    @SuppressWarnings("unused")
-    private static class SalesOrderLike {
-        private final String code;
-        private final LocalDate orderDate;
-        private final String clientName;
-        private final String clientCode;
-        private final String attention;
-        private final String sellerName;
-        private final br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus status;
-        private final Long quotationNumber;
-        private final PaymentCondition paymentCondition;
-        private final FreightType freightType;
-        private final BigDecimal freightValue;
-        private final Object discountType;
-        private final BigDecimal discount;
-        private final String carrierName;
-        private final BigDecimal subtotal;
-        private final BigDecimal total;
-        private final BigDecimal globalDiscountValue;
-        private final String notes;
-        private final List<?> items;
-
-        SalesOrderLike(String code, LocalDate orderDate, String clientName, String clientCode,
-                       String attention, String sellerName,
-                       br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus status,
-                       Long quotationNumber, PaymentCondition paymentCondition, FreightType freightType,
-                       BigDecimal freightValue, Object discountType, BigDecimal discount,
-                       String carrierName, BigDecimal subtotal, BigDecimal total,
-                       BigDecimal globalDiscountValue, String notes, List<?> items) {
-            this.code = code; this.orderDate = orderDate;
-            this.clientName = clientName; this.clientCode = clientCode;
-            this.attention = attention; this.sellerName = sellerName;
-            this.status = status; this.quotationNumber = quotationNumber;
-            this.paymentCondition = paymentCondition; this.freightType = freightType;
-            this.freightValue = freightValue;
-            this.discountType = discountType; this.discount = discount;
-            this.carrierName = carrierName;
-            this.subtotal = subtotal; this.total = total;
-            this.globalDiscountValue = globalDiscountValue;
-            this.notes = notes; this.items = items;
-        }
-
-        public String getCode() { return code; }
-        public LocalDate getOrderDate() { return orderDate; }
-        public String getClientName() { return clientName; }
-        public String getClientCode() { return clientCode; }
-        public String getAttention() { return attention; }
-        public String getSellerName() { return sellerName; }
-        public br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus getStatus() { return status; }
-        public Long getQuotationNumber() { return quotationNumber; }
-        public PaymentCondition getPaymentCondition() { return paymentCondition; }
-        public FreightType getFreightType() { return freightType; }
-        public BigDecimal getFreightValue() { return freightValue; }
-        public Object getDiscountType() { return discountType; }
-        public BigDecimal getDiscount() { return discount; }
-        public String getCarrierName() { return carrierName; }
-        public BigDecimal getSubtotal() { return subtotal; }
-        public BigDecimal getTotal() { return total; }
-        public BigDecimal getGlobalDiscountValue() { return globalDiscountValue; }
-        public String getNotes() { return notes; }
-        public List<?> getItems() { return items; }
-    }
-
-    /**
-     * Espelha o shape de {@code TechnicalProposalResponse} com getters
-     * JavaBean. Apenas os getters realmente referenciados pelo template
-     * {@code pdf/technical-proposal.html} foram implementados.
-     *
-     * <p>O template chama {@code proposal.clientType.name()} — o getter
-     * {@code getClientType()} devolve um {@link Object} (no teste
-     * passamos uma String, suficiente para o SpEL resolver
-     * {@code .name()}).</p>
-     */
-    @SuppressWarnings("unused")
-    private static class TechnicalProposalLike {
-        private final String code;
-        private final br.com.toppower.erp_toppower.sales.technicalproposal.enums.TechnicalProposalStatus status;
-        private final String clientName;
-        private final String clientCode;
-        private final Object clientType; // enum aninhado ClientType (CUSTOMER/COMPANY)
-        private final String technicalResponsible;
-        private final String email;
-        private final String phone;
-        private final Object address; // TechnicalProposalAddressResponse (nullable)
-        private final List<?> objectives;
-        private final String description;
-        private final LocalDate startDate;
-        private final LocalDate endDate;
-        private final LocalDate deliveryDate;
-        private final List<?> serviceItems;
-        private final List<?> productItems;
-        private final Object discountType;
-        private final BigDecimal discount;
-        private final BigDecimal freightValue;
-        private final String deliveryDeadline;
-        private final PaymentCondition paymentCondition;
-        private final String validity;
-        private final FreightType deliveryType;
-        private final String carrierName;
-        private final BigDecimal servicesSubtotal;
-        private final BigDecimal productsSubtotal;
-        private final BigDecimal subtotal;
-        private final BigDecimal globalDiscountValue;
-        private final BigDecimal total;
-        private final String notes;
-
-        TechnicalProposalLike(String code,
-                              br.com.toppower.erp_toppower.sales.technicalproposal.enums.TechnicalProposalStatus status,
-                              String clientName, String clientCode, Object clientType,
-                              String technicalResponsible, String email, String phone,
-                              Object address, List<?> objectives, String description,
-                              LocalDate startDate, LocalDate endDate, LocalDate deliveryDate,
-                              List<?> serviceItems, List<?> productItems,
-                              Object discountType, BigDecimal discount, BigDecimal freightValue,
-                              String deliveryDeadline, PaymentCondition paymentCondition,
-                              String validity, FreightType deliveryType, String carrierName,
-                              BigDecimal servicesSubtotal, BigDecimal productsSubtotal,
-                              BigDecimal subtotal, BigDecimal globalDiscountValue,
-                              BigDecimal total, String notes) {
-            this.code = code; this.status = status;
-            this.clientName = clientName; this.clientCode = clientCode;
-            this.clientType = clientType;
-            this.technicalResponsible = technicalResponsible; this.email = email; this.phone = phone;
-            this.address = address; this.objectives = objectives;
-            this.description = description;
-            this.startDate = startDate; this.endDate = endDate; this.deliveryDate = deliveryDate;
-            this.serviceItems = serviceItems; this.productItems = productItems;
-            this.discountType = discountType; this.discount = discount;
-            this.freightValue = freightValue;
-            this.deliveryDeadline = deliveryDeadline;
-            this.paymentCondition = paymentCondition;
-            this.validity = validity; this.deliveryType = deliveryType;
-            this.carrierName = carrierName;
-            this.servicesSubtotal = servicesSubtotal;
-            this.productsSubtotal = productsSubtotal;
-            this.subtotal = subtotal;
-            this.globalDiscountValue = globalDiscountValue;
-            this.total = total; this.notes = notes;
-        }
-
-        public String getCode() { return code; }
-        public br.com.toppower.erp_toppower.sales.technicalproposal.enums.TechnicalProposalStatus getStatus() { return status; }
-        public String getClientName() { return clientName; }
-        public String getClientCode() { return clientCode; }
-        public Object getClientType() { return clientType; }
-        public String getTechnicalResponsible() { return technicalResponsible; }
-        public String getEmail() { return email; }
-        public String getPhone() { return phone; }
-        public Object getAddress() { return address; }
-        public List<?> getObjectives() { return objectives; }
-        public String getDescription() { return description; }
-        public LocalDate getStartDate() { return startDate; }
-        public LocalDate getEndDate() { return endDate; }
-        public LocalDate getDeliveryDate() { return deliveryDate; }
-        public List<?> getServiceItems() { return serviceItems; }
-        public List<?> getProductItems() { return productItems; }
-        public Object getDiscountType() { return discountType; }
-        public BigDecimal getDiscount() { return discount; }
-        public BigDecimal getFreightValue() { return freightValue; }
-        public String getDeliveryDeadline() { return deliveryDeadline; }
-        public PaymentCondition getPaymentCondition() { return paymentCondition; }
-        public String getValidity() { return validity; }
-        public FreightType getDeliveryType() { return deliveryType; }
-        public String getCarrierName() { return carrierName; }
-        public BigDecimal getServicesSubtotal() { return servicesSubtotal; }
-        public BigDecimal getProductsSubtotal() { return productsSubtotal; }
-        public BigDecimal getSubtotal() { return subtotal; }
-        public BigDecimal getGlobalDiscountValue() { return globalDiscountValue; }
-        public BigDecimal getTotal() { return total; }
-        public String getNotes() { return notes; }
+    private QuotationItemResponse item(long id, int quantidade, String preco) {
+        var valor = new BigDecimal(preco);
+        var qtd = BigDecimal.valueOf(quantidade);
+        var total = valor.multiply(qtd);
+        return new QuotationItemResponse(id, id, qtd, valor, valor, total, null, total);
     }
 
     @Test
-    void renderSalesOrderPdf_producesValidPdf() {
-        Map<String, Object> model = baseModel();
-        SalesOrderLike order = new SalesOrderLike(
-                "PV-2800-2026",
-                LocalDate.of(2026, 7, 8),
-                "Cliente Teste LTDA",
-                "EMP000001",
-                "Sr. João",
-                "Vendedor Teste",
-                br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus.ABERTO,
-                1500L,           // quotationNumber (origem)
-                PaymentCondition.PIX,
-                FreightType.CIF,
-                new BigDecimal("45.90"),
-                null,            // discountType
-                null,            // discount
-                "Transportadora X",
-                new BigDecimal("1000.00"),
-                new BigDecimal("1010.45"),
-                new BigDecimal("50.00"),
-                null,            // notes
-                List.of()        // items
-        );
-        model.put("order", order);
-        model.put("clientNameHtml",
-                br.com.toppower.erp_toppower.common.util.SoftBreak.name("Cliente Teste LTDA"));
-        model.put("attentionHtml",
-                br.com.toppower.erp_toppower.common.util.SoftBreak.name("Sr. João"));
+    void pedidoExtensoRepeteCabecalhoEIdentificacaoSemPerderItens() throws IOException {
+        var valor = new BigDecimal("1234567.89");
+        var itens = IntStream.rangeClosed(1, 48)
+                .mapToObj(i -> new SalesOrderItemResponse((long) i, 2L, BigDecimal.ONE,
+                        valor, valor, valor, null, valor)).toList();
+        var total = valor.multiply(BigDecimal.valueOf(itens.size()));
+        modelo.put("order", new SalesOrderResponse(
+                1L, "PV", 2800L, 2026, "PV-2800-2026", DATA, null, 1L,
+                SalesOrderResponse.ClientType.COMPANY, CLIENTE, "EMP001", null, 1L, "Ana Souza", itens,
+                null, null, PaymentCondition.PIX, null, FreightType.FOB, null, null, null,
+                SalesOrderStatus.ABERTO, 1L, 1500L, null, total, total, BigDecimal.ZERO, 48,
+                null, null, null, null));
 
-        assertProducesValidPdf("pdf/sales-order", model, "pedido de venda");
+        try (var pdf = renderizar("sales-order")) {
+            assertTrue(pdf.getNumberOfPages() > 1);
+            int contagem = 0;
+            for (int i = 1; i <= pdf.getNumberOfPages(); i++) {
+                String texto = texto(pdf, i);
+                assertTrue(texto.contains("PV-2800-2026"));
+                if (texto.contains("QD-036")) {
+                    assertTrue(texto.contains("Preço unitário"));
+                    contagem += texto.split("QD-036", -1).length - 1;
+                }
+            }
+            assertEquals(itens.size(), contagem);
+            assertTrue(texto(pdf, pdf.getNumberOfPages()).contains("59.259.258,72"));
+        }
     }
 
     @Test
-    void renderTechnicalProposalPdf_producesValidPdf() {
-        Map<String, Object> model = baseModel();
-        // clientType é o enum aninhado TechnicalProposalResponse.ClientType
-        // (CUSTOMER/COMPANY). No template o nome dele é resolvido via .name(),
-        // então precisamos passar o enum real (não uma String).
-        Object clientType =
-                br.com.toppower.erp_toppower.sales.technicalproposal.dto
-                        .TechnicalProposalResponse.ClientType.CUSTOMER;
-        TechnicalProposalLike proposal = new TechnicalProposalLike(
-                "PL-001-2026",
-                br.com.toppower.erp_toppower.sales.technicalproposal.enums.TechnicalProposalStatus.ABERTA,
-                "Cliente Teste LTDA",
-                "EMP000001",
-                clientType,
-                "Eng. Roberto",
-                "roberto@aecplataformas.com.br",
-                "(19) 99999-9999", // phone
-                null,            // address
-                List.of(),       // objectives
-                null,            // description
-                LocalDate.of(2026, 7, 1),
-                LocalDate.of(2026, 7, 30),
-                null,            // deliveryDate
-                List.of(),       // serviceItems
-                List.of(),       // productItems
-                null,            // discountType
-                null,            // discount
-                new BigDecimal("45.90"),
-                "5 dias",        // deliveryDeadline
-                PaymentCondition.PIX,
-                "10 dias",       // validity
-                FreightType.CIF,
-                "Transportadora X",
-                new BigDecimal("0.00"),  // servicesSubtotal
-                new BigDecimal("0.00"),  // productsSubtotal
-                new BigDecimal("0.00"),  // subtotal
-                new BigDecimal("0.00"),  // globalDiscountValue
-                new BigDecimal("0.00"),  // total
-                null             // notes
-        );
-        model.put("proposal", proposal);
+    void propostaTecnicaMantemServicosCondicoesERevisao() throws IOException {
+        var valor = new BigDecimal("4250.00");
+        var servicos = List.of(new TechnicalProposalServiceItemResponse(1L,
+                "<p>Inspeção dos quadros de distribuição e testes de continuidade.</p>"
+                        + "<ul><li>Levantamento em campo</li><li>Relatório fotográfico</li></ul>",
+                valor, null, 1L));
+        var condicoes = List.of(new TechnicalProposalConditionResponse(1L, "Prazo de execução",
+                "Até 10 dias úteis após a aprovação da proposta.", 1));
+        modelo.put("serviceTemplateNames", Map.of(1L, "Inspeção elétrica"));
+        String prefixo = materiais ? "PL" : "PT";
+        modelo.put("proposal", new TechnicalProposalResponse(
+                1L, prefixo, 1L, 2026, prefixo + "-001-2026", null, 1L, TechnicalProposalResponse.ClientType.COMPANY,
+                CLIENTE, "EMP001", null, "<p>Avaliação das instalações da unidade industrial.</p>",
+                2, "Eng. Roberto Lima", "roberto@example.com", "(19) 90000-0000",
+                TechnicalProposalStatus.EM_ANDAMENTO, DATA, null, servicos, List.of(), condicoes,
+                null, null, null, null, null, null, null, null, null, null, null,
+                valor, BigDecimal.ZERO, valor, BigDecimal.ZERO, valor, null, null, null, null));
 
-        assertProducesValidPdf("pdf/technical-proposal", model, "proposta técnica");
+        try (var pdf = renderizar("technical-proposal")) {
+            assertEquals(1, pdf.getNumberOfPages());
+            String texto = texto(pdf, 1);
+            assertTrue(texto.contains("Revisão 2"));
+            assertTrue(texto.contains("Inspeção elétrica"));
+            assertTrue(texto.contains("Relatório fotográfico"));
+            assertTrue(texto.contains("Prazo de execução"));
+            assertTrue(texto.contains("4.250,00"));
+            assertFalse(texto.contains("EM_ANDAMENTO"));
+        }
     }
 
-    /**
-     * Modelo base compartilhado entre os 3 templates: IssuerView
-     * (cabeçalho) + generatedAt + mapas vazios de produtos.
-     *
-     * <p>Usa o nome de empresa gigante do bug original (razao social
-     * enorme) para garantir que o SoftBreak do IssuerView quebra
-     * corretamente e o cabecalho nao invade o titulo do documento.</p>
-     */
-    private Map<String, Object> baseModel() {
-        Map<String, Object> model = new HashMap<>();
-        // logoDataUri vazio no teste (sem arquivo de teste) — o template
-        // cai no fallback textual "TOP POWER". Para validar a renderização
-        // efetiva do logo, crie um teste de integração que use o
-        // ImageEmbedder + um logo real em /tmp.
-        IssuerView issuer = new IssuerView(
-                "AEC PLATAFORMAS ELEVATORIAS E LOCACAO DE EQUIPAMENTOS LTDA",
-                "AEC PLATAFORMAS",
-                "13.433.616/0001-06",
-                "671.137.811.110",
-                "29764.01-6",
-                "(19) 99999-9999",
-                "contato@aecplataformas.com.br",
-                null, // logoUrl
-                null, // logoDataUri
-                List.of("AVENIDA REBOUÇAS, 4465", "RES. VECCON", "SUMARÉ/SP — CEP 13170-700")
-        );
-        model.put("issuer", issuer);
-        model.put("productNames", new HashMap<UUID, String>());
-        model.put("productCodes", new HashMap<UUID, String>());
-        model.put("generatedAt", Instant.now());
-        return model;
+    @Test
+    void contratoComClausulaLongaPreservaTextoESigiloDosCamposInternos() throws IOException {
+        String conteudo = IntStream.rangeClosed(1, 36)
+                .mapToObj(i -> "<p>1." + i + ". A equipe deverá registrar os serviços executados"
+                        + " e encaminhar o relatório de conclusão ao responsável pelo acompanhamento da obra.</p>")
+                .collect(Collectors.joining());
+        var clausulas = List.of(
+                new ContractClauseResponse(1L, 1, "CLÁUSULA PRIMEIRA - DO OBJETO", conteudo, null, null, null),
+                new ContractClauseResponse(2L, 2, "CLÁUSULA SEGUNDA - DA ENTREGA",
+                        "<p>Entrega dos relatórios em formato digital.</p>", null, null, null));
+        String prefixo = materiais ? "CL" : "CT";
+        modelo.put("contract", new ContractResponse(
+                1L, prefixo, 1L, 2026, prefixo + "-001-2026", null, 1L, "COMPANY", "Luz & Energia", "EMP001",
+                "Contrato de prestação de serviços", "Serviços de engenharia elétrica para Luz & Energia.",
+                ContractStatus.ATIVO, DATA, new BigDecimal("9731.55"), PaymentCondition.PIX,
+                null, null, null, null, null, clausulas));
+
+        try (var pdf = renderizar("contract")) {
+            assertTrue(pdf.getNumberOfPages() > 1);
+            assertTrue(texto(pdf, 1).contains("para Luz & Energia."));
+            String texto = new PDFTextStripper().getText(pdf);
+            assertTrue(texto.contains("1.36."));
+            assertTrue(texto.contains("Entrega dos relatórios"));
+            assertFalse(texto.contains("9.731,55"));
+            assertFalse(texto.contains("PIX"));
+        }
     }
 
-    private void assertProducesValidPdf(String template, Map<String, Object> model, String label) {
-        byte[] pdf;
-        try {
-            pdf = service.render(template, model);
-        } catch (Exception ex) {
-            fail("Falha ao renderizar template de " + label + ": " + ex.getMessage(), ex);
-            return;
+    private PDDocument renderizar(String nome) throws IOException {
+        var bytes = service.render("pdf/" + nome, modelo);
+        // Mantém as amostras disponíveis para inspeção visual local.
+        String prefixo = materiais ? "pdf_eletromax_" : "pdf_";
+        Files.write(Path.of("target", prefixo + nome + ".pdf"), bytes);
+        return PDDocument.load(bytes);
+    }
+
+    private String texto(PDDocument pdf, int pagina) throws IOException {
+        var papel = pdf.getPage(pagina - 1).getMediaBox();
+        assertEquals(PDRectangle.A4.getWidth(), papel.getWidth(), 1);
+        assertEquals(PDRectangle.A4.getHeight(), papel.getHeight(), 1);
+        var leitor = new PDFTextStripper() {
+            @Override
+            protected void processTextPosition(TextPosition caractere) {
+                // O texto extraído pode incluir preços que saíram da área impressa.
+                assertTrue(caractere.getX() >= 40 && caractere.getEndX() <= papel.getWidth() - 40,
+                        "Texto fora das margens laterais da página " + pagina);
+                super.processTextPosition(caractere);
+            }
+        };
+        leitor.setStartPage(pagina);
+        leitor.setEndPage(pagina);
+        String texto = leitor.getText(pdf).replaceAll("\\s+", " ");
+        assertTrue(texto.contains("Página " + pagina + " de " + pdf.getNumberOfPages()));
+        assertEquals(materiais, texto.contains("Eletromax · "));
+        if (pagina == 1) {
+            var recursos = pdf.getPage(0).getResources();
+            assertEquals(materiais, recursos.getXObjectNames().iterator().hasNext(), "Logo no cabeçalho");
+            boolean manrope = false;
+            for (var nome : recursos.getFontNames()) {
+                var fonte = recursos.getFont(nome);
+                if (fonte.getName().contains("Manrope") && fonte.isEmbedded()) manrope = true;
+            }
+            assertEquals(materiais, manrope, "Fonte da Eletromax");
+            assertTrue(texto.contains(materiais ? "59.530.698/0001-08" : "13.433.616/0001-06"));
+            assertTrue(texto.contains(materiais ? "TOP POWER MATERIAIS LTDA ME" : "Top Power Engenharia"));
         }
-        assertNotNull(pdf, "PDF nulo para " + label);
-        assertTrue(pdf.length > 0, "PDF vazio para " + label);
-        // Persiste o PDF em target/ para inspeção visual manual após
-        // rodar o teste. Útil para conferir visualmente que o
-        // cabeçalho não invade o título (regressão do bug "AEC
-        // PLATAFORMAS" sobreposto ao título do documento).
-        try {
-            String safeName = template.replace("/", "_");
-            java.nio.file.Path out = java.nio.file.Paths.get("target", safeName + ".pdf");
-            java.nio.file.Files.write(out, pdf);
-        } catch (Exception ignored) {
-        }
-        String header = new String(pdf, 0, Math.min(5, pdf.length));
-        assertTrue(header.startsWith("%PDF-"),
-                "PDF inválido (sem assinatura %PDF-) para " + label + ": " + header);
+        return texto;
     }
 }

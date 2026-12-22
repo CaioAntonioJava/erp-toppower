@@ -1,71 +1,39 @@
-<!--
-  Cabeçalho do emissor (Organization) compartilhado entre todos os PDFs
-  (cotação, proposta técnica, pedido de venda).
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="issuer(titulo, numero, referencia)">
+  <!-- O rodapé identifica também as folhas destacadas do documento. -->
+  <div class="referencia" th:text="${eletromax ? 'Eletromax · ' + referencia : referencia}"></div>
 
-  Variáveis esperadas:
-    - ${issuer} : IssuerView
-
-  Decisões de layout (compatíveis com OpenHTMLtoPDF 1.0.10):
-    - Estrutura 100% em <table> com vertical-align:middle — o renderer
-      é robusto com tabelas e instável com flex/margin/auto.
-    - Logo à esquerda (máx 140px de altura), dados do emissor à direita,
-      alinhados à direita. Trade name em peso; demais linhas em cinza.
-    - Fallback textual "TOP POWER" no retângulo vermelho da marca quando
-      não há logo cadastrado.
-    - Separador inferior (filete slate-300) fecha o cabeçalho.
--->
-<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="issuer">
-  <table style="width:100%; border-collapse:collapse;">
+  <table class="emissor">
     <tr>
-      <!-- Coluna do logo -->
-      <td style="width: 30%; vertical-align: middle; padding: 0 0 8px 0;">
-        <table th:if="${issuer.logoDataUri != null and !issuer.logoDataUri.isBlank()}"
-               style="border-collapse:collapse;">
-          <tr>
-            <td style="height: 200px; vertical-align: middle;">
-              <img th:src="${issuer.logoDataUri}"
-                   style="max-height: 200px; max-width: 100%;"
-                   alt="Logo"/>
-            </td>
-          </tr>
-        </table>
-        <table th:if="${issuer.logoDataUri == null or issuer.logoDataUri.isBlank()}"
-               style="border-collapse:collapse; width: 160px; height: 200px;
-                      background:#0184ff; color:#ffffff;
-                      font-family: Helvetica, Arial, sans-serif;
-                      font-weight: bold; font-size: 11pt;">
-          <tr>
-            <td style="text-align:center; vertical-align:middle; color:#ffffff;
-                       letter-spacing: 1px;">
-              TOP POWER
-            </td>
-          </tr>
-        </table>
+      <td class="marca" th:with="logo=${eletromax ? logoEletromax : issuer.logoDataUri}">
+        <img th:if="${!#strings.isEmpty(logo)}" th:src="${logo}" th:alt="${eletromax ? 'Eletromax' : 'Logo'}"/>
+        <div th:if="${#strings.isEmpty(logo)}">TOP <span>POWER</span></div>
       </td>
-      <!-- Coluna dos dados do emissor -->
-      <td style="width: 100%; vertical-align: middle; text-align: right;
-                 font-family: Helvetica, Arial, sans-serif;
-                 font-size: 8pt; color: #64748b; line-height: 1.4;
-                 padding: 0 0 8px 0;">
-        <div style="font-size: 11pt; font-weight: bold; color: #0f172a;
-                    margin-bottom: 1px;">[(${issuer.tradeName})]</div>
-        <div>[(${issuer.corporateName})]</div>
-        <div>CNPJ: [[${issuer.cnpjFormatted}]]</div>
-        <div th:if="${issuer.stateRegistration != '—'}">IE: [[${issuer.stateRegistration}]]</div>
-        <div th:if="${issuer.municipalRegistration != '—'}">IM: [[${issuer.municipalRegistration}]]</div>
-        <div>[[${issuer.addressLine1()}]]</div>
-        <div th:if="${issuer.addressLine2() != null}">[[${issuer.addressLine2()}]]</div>
-        <div th:if="${issuer.addressLine3() != null}">[[${issuer.addressLine3()}]]</div>
-        <div th:if="${issuer.phoneLabel() != null}">[[${issuer.phoneLabel()}]]</div>
-        <div th:if="${issuer.emailLabel() != null}">[[${issuer.emailLabel()}]]</div>
+      <td class="cadastro">
+        <div class="empresa" th:text="${!eletromax and issuer.tradeName != '—' ? issuer.tradeName : issuer.corporateName}"></div>
+        <div th:if="${!eletromax and issuer.corporateName != '—' and issuer.tradeName != '—' and issuer.corporateName != issuer.tradeName}"
+             th:text="${issuer.corporateName}"></div>
+        <div>
+          <span th:if="${issuer.cnpjFormatted != '—'}">CNPJ [[${issuer.cnpjFormatted}]]</span>
+          <span th:if="${issuer.stateRegistration != '—'}">&#160; IE [[${issuer.stateRegistration}]]</span>
+          <span th:if="${issuer.municipalRegistration != '—'}">&#160; IM [[${issuer.municipalRegistration}]]</span>
+        </div>
+        <div th:unless="${eletromax}" th:text="${#strings.listJoin(issuer.addressLines, ' · ')}"></div>
+        <div th:if="${eletromax}" class="endereco">
+          <span th:each="linha, i : ${issuer.addressLines}" th:text="${i.first or i.last ? linha : ' · ' + linha}"></span>
+        </div>
+        <div>
+          <span th:if="${issuer.phoneLabel() != null}" th:text="${issuer.phoneLabel()}"></span>
+          <span th:if="${issuer.phoneLabel() != null and issuer.emailLabel() != null}"> · </span>
+          <span th:text="${issuer.emailLabel()}"></span>
+        </div>
       </td>
     </tr>
   </table>
-  <!-- Filete separador inferior -->
-  <table style="width:100%; border-collapse:collapse;">
+
+  <table class="titulo">
     <tr>
-      <td style="height: 0; line-height: 0; font-size: 0;
-                 border-top: 1px solid #cbd5e1;">&#160;</td>
+      <td><h1 th:text="${titulo}"></h1></td>
+      <td class="numero" th:text="${numero}"></td>
     </tr>
   </table>
 </th:block>

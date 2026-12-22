@@ -1,0 +1,67 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="comercial(doc)">
+  <div class="cliente">
+    <div class="rotulo">Cliente</div>
+    <div class="nome" th:text="${doc.clientName ?: '—'}"></div>
+    <div class="detalhes">
+      <span th:if="${!#strings.isEmpty(doc.attention)}">Aos cuidados de <b th:text="${doc.attention}"></b></span>
+      <span th:if="${!#strings.isEmpty(doc.sellerName)}">Vendedor <b th:text="${doc.sellerName}"></b></span>
+    </div>
+  </div>
+
+  <table class="condicoes">
+    <tr>
+      <td>
+        <div class="rotulo">Pagamento</div>
+        <div th:text="${doc.paymentCondition?.displayName ?: '—'}"></div>
+      </td>
+      <td>
+        <div class="rotulo">Tipo de frete</div>
+        <div th:text="${doc.freightType?.name() ?: '—'}"></div>
+      </td>
+      <td th:if="${!#strings.isEmpty(doc.carrierName)}">
+        <div class="rotulo">Transportadora</div>
+        <div th:text="${doc.carrierName}"></div>
+      </td>
+    </tr>
+  </table>
+
+  <th:block th:if="${!#lists.isEmpty(doc.items)}">
+    <h2>Itens <span th:text="|(${#lists.size(doc.items)})|"></span></h2>
+    <table class="itens">
+      <thead>
+        <tr>
+          <th class="indice">#</th>
+          <th class="codigo">Código</th>
+          <th>Produto</th>
+          <th class="quantidade valor">Qtd.</th>
+          <th class="preco valor">Preço unitário</th>
+          <th class="valor total-item">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="item, i : ${doc.items}">
+          <td class="indice" th:text="${i.count}"></td>
+          <td th:text="${productCodes[item.productId] ?: '—'}"></td>
+          <td th:text="${productNames[item.productId] ?: '—'}"></td>
+          <td class="valor" th:text="${#numbers.formatDecimal(item.quantity, 1, 'POINT', 2, 'COMMA')}"></td>
+          <td class="valor" th:text="${#numbers.formatCurrency(item.unitPrice)}"></td>
+          <td class="valor">
+            <!-- Linhas antigas podem ter subtotal diferente do total líquido. -->
+            <div class="bruto" th:if="${item.lineSubtotal != null and item.lineSubtotal != item.totalPrice}"
+                 th:text="|Subtotal ${#numbers.formatCurrency(item.lineSubtotal)}|"></div>
+            <b th:text="${#numbers.formatCurrency(item.totalPrice)}"></b>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </th:block>
+
+  <div th:class="${#strings.isEmpty(doc.notes) ? 'fechamento' : ''}">
+    <div th:replace="~{pdf/fragments/fechamento :: totais(${doc}, false)}"></div>
+    <div th:if="${!#strings.isEmpty(doc.notes)}">
+      <h2>Observações</h2>
+      <div class="texto" th:utext="${doc.notes}"></div>
+    </div>
+    <div th:replace="~{pdf/fragments/fechamento :: assinaturas('Vendedor', ${doc.sellerName}, 'Cliente', ${doc.clientName})}"></div>
+  </div>
+</th:block>

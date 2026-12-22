@@ -50,6 +50,7 @@ import {
   PAYMENT_CONDITION_OPTIONS,
 } from '../../types/quotation'
 import { QUOTATION_CLIENT_TYPE_LABELS } from '../../types/quotation'
+import { todayIso } from '../../lib/date'
 
 interface SalesOrderFormProps {
   /** Pedido existente (modo edição). Quando omitido, é cadastro novo. */
@@ -92,15 +93,6 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
 /** Gera uma chave local única para cada linha do editor. */
 function nextRowKey(): string {
   return `row_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
-}
-
-/** Retorna a data atual no formato ISO `YYYY-MM-DD` aceito por `<input type="date">`. */
-function todayIso(): string {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
 }
 
 export function SalesOrderForm({
@@ -148,9 +140,22 @@ export function SalesOrderForm({
   // Margem de lucro (%) aplicada sobre o preço unitário dos itens na
   // criação/edição direta. Opcional — quando vazia, nenhum acréscimo é
   // aplicado. Espelha o campo do header no backend.
-  const [profitMargin, setProfitMargin] = useState<string>(
+  const [profitMargin, setProfitMarginState] = useState<string>(
     salesOrder?.profitMargin != null ? String(salesOrder.profitMargin) : '',
   )
+  // Wrapper que limpa as margens individuais dos itens ao preencher a
+  // margem geral — são mutuamente excludentes.
+  const setProfitMargin = (v: string) => {
+    setProfitMarginState(v)
+    const m = parseNumber(v)
+    if (m != null && m !== 0) {
+      setItems((prev) =>
+        prev.map((it) =>
+          it.profitMargin != null ? { ...it, profitMargin: null } : it,
+        ),
+      )
+    }
+  }
 
   // === campos gerados pelo servidor ===
   // O código vem do backend no formato PV-NNNN-AAAA (ex.: PV-2800-2026).
@@ -258,7 +263,6 @@ export function SalesOrderForm({
       cancelled = true
     }
   }, [])
-
 
   // Sincroniza o código do pedido com o `initialCode` que chega
   // assincronamente do endpoint `/sales-orders/next-code`. Em modo
@@ -474,6 +478,11 @@ export function SalesOrderForm({
   const algumItemComMargem = items.some(
     (it) => it.profitMargin != null && it.profitMargin !== 0,
   )
+
+  // Verdadeiro quando a margem do cabeçalho está preenchida (valor > 0).
+  // Nesse caso as margens individuais dos itens são desabilitadas —
+  // margem geral e margem individual são mutuamente excludentes.
+  const temMargemGeral = profitMarginNumber != null && profitMarginNumber !== 0
   const totals = calculateSalesOrderTotals(
     items.map((it) => ({
       quantity: it.quantity,
@@ -869,6 +878,7 @@ export function SalesOrderForm({
                   it.unitPrice,
                   it.profitMargin != null ? it.profitMargin : profitMarginNumber,
                 )}
+                margemGeralAtiva={temMargemGeral}
                 fieldErrors={fieldErrors}
                 productOptions={productOptions}
                 productSearching={
@@ -878,7 +888,14 @@ export function SalesOrderForm({
                 getBlurHandler={getBlurHandler}
                 onQuery={(q) => handleProductQuery(it.rowKey, q)}
                 onSelect={(p) => selectProduct(it.rowKey, p)}
-                onPatch={(patch) => updateItem(it.rowKey, patch)}
+                onPatch={(patch) => {
+                  updateItem(it.rowKey, patch)
+                  // Definir margem individual remove a margem geral —
+                  // são mutuamente excludentes.
+                  if (patch.profitMargin != null && patch.profitMargin !== 0) {
+                    setProfitMarginState('')
+                  }
+                }}
                 onRemove={() => removeItem(it.rowKey)}
               />
             ))}
@@ -1098,6 +1115,12 @@ interface ItemRowProps {
    * a margem é nula/zero, é igual ao `item.unitPrice`.
    */
   unitPriceWithMargin: number
+  /**
+   * Verdadeiro quando a margem do cabeçalho está ativa (preenchida).
+   * Nesse caso o campo de margem individual é desabilitado — margem
+   * geral e margem individual são mutuamente excludentes.
+   */
+  margemGeralAtiva: boolean
   fieldErrors: Record<string, string>
   productOptions: ProductResponse[]
   productSearching: boolean
@@ -1123,6 +1146,7 @@ function ItemRow({
   item,
   lineTotal,
   unitPriceWithMargin,
+  margemGeralAtiva,
   fieldErrors,
   productOptions,
   productSearching,
@@ -1304,13 +1328,14 @@ function ItemRow({
           step="0.01"
           min={0}
           aria-label="Margem de lucro do item (%)"
-          placeholder="%"
+          placeholder={margemGeralAtiva ? 'Geral' : '%'}
           value={item.profitMargin ?? ''}
           onChange={(e) => {
             const v = e.target.value
             onPatch({ profitMargin: v === '' ? null : parseNumber(v) ?? null })
           }}
           className={[inputBase, 'text-right'].join(' ')}
+          disabled={margemGeralAtiva}
         />
       </div>
 

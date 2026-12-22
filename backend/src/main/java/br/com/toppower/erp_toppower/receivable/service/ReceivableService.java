@@ -196,7 +196,7 @@ public class ReceivableService {
 
     @Transactional
     public ReceivableResponse update(Long id, ReceivableUpdateRequest request) {
-        Receivable r = repository.findById(id)
+        Receivable r = repository.findForUpdateById(id)
                 .orElseThrow(() -> new ReceivableNotFoundException(id));
         if (r.getStatus() == ReceivableStatus.PAGO) {
             throw ReceivableBusinessException.cannotModifyPaid();
@@ -210,13 +210,27 @@ public class ReceivableService {
         return toResponseWithDetails(saved);
     }
 
+    /** O pedido já está bloqueado. Verifica também títulos cancelados manualmente com baixa parcial. */
+    @Transactional
+    public void cancelarPorPedido(Long pedidoId) {
+        for (Receivable conta : repository.findAllBySalesOrderId(pedidoId)) {
+            if (conta.getPaidAmount().signum() > 0 || conta.getStatus() == ReceivableStatus.PAGO) {
+                throw new ReceivableBusinessException(
+                        "Estorne os recebimentos deste pedido antes de cancelá-lo.");
+            }
+            if (conta.getStatus() != ReceivableStatus.CANCELADO) {
+                cancel(conta.getId());
+            }
+        }
+    }
+
     /**
      * Soft delete: marca a conta como CANCELADA. Cancela também as
      * parcelas ABERTO (sem pagamentos). Bloqueada para contas PAGO.
      */
     @Transactional
     public void cancel(Long id) {
-        Receivable r = repository.findById(id)
+        Receivable r = repository.findForUpdateById(id)
                 .orElseThrow(() -> new ReceivableNotFoundException(id));
         if (r.getStatus() == ReceivableStatus.PAGO) {
             throw ReceivableBusinessException.cannotModifyPaid();
@@ -244,12 +258,15 @@ public class ReceivableService {
      */
     @Transactional
     public ReceivableResponse activate(Long id) {
-        Receivable r = repository.findById(id)
+        Receivable r = repository.findForUpdateById(id)
                 .orElseThrow(() -> new ReceivableNotFoundException(id));
         if (r.getStatus() != ReceivableStatus.CANCELADO) {
             throw new ReceivableBusinessException(
                     "Apenas contas CANCELADAS podem ser reativadas. Status atual: "
                             + r.getStatus());
+        }
+        if (r.getSalesOrderId() != null && repository.pedidoCancelado(r.getSalesOrderId())) {
+            throw new ReceivableBusinessException("Não é possível reativar a cobrança de um pedido cancelado.");
         }
         // Reativa parcelas CANCELADAS sem pagamentos.
         List<ReceivableInstallment> installments =
@@ -289,7 +306,7 @@ public class ReceivableService {
     @Transactional
     public ReceivableResponse generateInstallments(Long receivableId,
                                                    GenerateInstallmentsRequest request) {
-        Receivable r = repository.findById(receivableId)
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElseThrow(() -> new ReceivableNotFoundException(receivableId));
         if (r.getStatus() != ReceivableStatus.ABERTO) {
             throw ReceivableBusinessException.cannotGenerateInstallments(
@@ -381,8 +398,22 @@ public class ReceivableService {
     public ReceivableResponse registerPayment(Long receivableId,
                                               Long installmentId,
                                               ReceivablePaymentRequest request) {
-        Receivable r = repository.findById(receivableId)
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElseThrow(() -> new ReceivableNotFoundException(receivableId));
+        // A conta já está bloqueada. Repetições retornam o estado atual, mesmo após a quitação.
+        String chave = request.chaveOperacao() == null ? null : request.chaveOperacao().toString();
+        if (chave != null) {
+            var anterior = paymentRepository.findByReceivableIdAndChaveOperacao(receivableId, chave);
+            if (anterior.isPresent()) {
+                var pago = anterior.get();
+                if (!installmentId.equals(pago.getInstallmentId()) || request.amount().compareTo(pago.getAmount()) != 0
+                        || !request.paymentDate().equals(pago.getPaymentDate())
+                        || !java.util.Objects.equals(request.notes(), pago.getNotes())) {
+                    throw new ReceivableBusinessException("Chave já utilizada em outro pagamento.");
+                }
+                return toResponseWithDetails(r);
+            }
+        }
         if (r.getStatus() != ReceivableStatus.ABERTO) {
             throw ReceivableBusinessException.installmentNotOpenForPayment();
         }
@@ -400,6 +431,7 @@ public class ReceivableService {
         }
 
         ReceivablePayment payment = ReceivableMapper.toPaymentEntity(receivableId, installmentId, request);
+        payment.setChaveOperacao(chave);
         paymentRepository.save(payment);
 
         recomputeInstallmentState(inst);
@@ -411,22 +443,25 @@ public class ReceivableService {
     }
 
     /**
-     * Remove um pagamento e recalcula paidAmount/status da parcela e
+     * Estorna um pagamento e recalcula paidAmount/status da parcela e
      * da conta. A conta/parcela podem voltar para ABERTO se houver
      * saldo devedor novamente.
      */
     @Transactional
-    public ReceivableResponse removePayment(Long receivableId, Long paymentId) {
-        Receivable r = repository.findById(receivableId)
+    public ReceivableResponse removePayment(Long receivableId, Long paymentId, String autor, String motivo) {
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElseThrow(() -> new ReceivableNotFoundException(receivableId));
         if (r.getStatus() == ReceivableStatus.CANCELADO) {
             throw new ReceivableBusinessException(
-                    "Conta CANCELADA não permite remover pagamentos.");
+                    "Conta CANCELADA não permite estornar pagamentos.");
         }
         ReceivablePayment payment = paymentRepository.findByIdAndReceivableId(paymentId, receivableId)
                 .orElseThrow(() -> new ReceivablePaymentNotFoundException(paymentId, receivableId));
         Long installmentId = payment.getInstallmentId();
-        paymentRepository.delete(payment);
+        if (payment.getEstornadoEm() != null) {
+            throw new ReceivableBusinessException("Pagamento já estornado.");
+        }
+        payment.estornar(autor, motivo);
         paymentRepository.flush();
 
         if (installmentId != null) {
@@ -445,7 +480,7 @@ public class ReceivableService {
      */
     @Transactional
     public ReceivableResponse settleInstallment(Long receivableId, Long installmentId) {
-        Receivable r = repository.findById(receivableId)
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElseThrow(() -> new ReceivableNotFoundException(receivableId));
         if (r.getStatus() != ReceivableStatus.ABERTO) {
             throw ReceivableBusinessException.installmentNotOpenForPayment();
@@ -487,7 +522,7 @@ public class ReceivableService {
      */
     @Transactional
     public ReceivableResponse settle(Long receivableId) {
-        Receivable r = repository.findById(receivableId)
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElseThrow(() -> new ReceivableNotFoundException(receivableId));
         if (r.getStatus() != ReceivableStatus.ABERTO) {
             throw ReceivableBusinessException.installmentNotOpenForPayment();
@@ -647,7 +682,7 @@ public class ReceivableService {
         r.setCompanyId(contract.getCompanyId());
         r.setContractId(contract.getId());
         r.setContractCode(contract.formattedCode());
-        // Contrato pode ter paymentCondition (V24) ou não — fallback 30 dias.
+        // Se o contrato não informar a condição de pagamento, aplica 30 dias.
         PaymentCondition condition = contract.getPaymentCondition();
         r.setPaymentCondition(condition);
         LocalDate base = LocalDate.now();
@@ -686,7 +721,7 @@ public class ReceivableService {
         if (receivableId == null) {
             return;
         }
-        Receivable r = repository.findById(receivableId)
+        Receivable r = repository.findForUpdateById(receivableId)
                 .orElse(null);
         if (r == null) {
             return;
@@ -720,7 +755,7 @@ public class ReceivableService {
         }
         // paymentDate da parcela = data do pagamento mais recente.
         List<ReceivablePayment> payments =
-                paymentRepository.findByInstallmentIdOrderByPaymentDateAsc(inst.getId());
+                paymentRepository.findByInstallmentIdAndEstornadoEmIsNullOrderByPaymentDateAsc(inst.getId());
         if (payments.isEmpty()) {
             inst.setPaymentDate(null);
         } else {

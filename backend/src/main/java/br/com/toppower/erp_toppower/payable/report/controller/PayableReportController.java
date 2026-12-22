@@ -90,11 +90,11 @@ public class PayableReportController {
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE))
     })
     public ResponseEntity<PayableFlowReportResponse> flow(
-            @Parameter(description = "Início do período (yyyy-MM-dd, inclusive). Obrigatório.")
+            @Parameter(required = true, description = "Início do período (yyyy-MM-dd, inclusive). Obrigatório.")
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate from,
-            @Parameter(description = "Fim do período (yyyy-MM-dd, inclusive). Obrigatório.")
+            @Parameter(required = true, description = "Fim do período (yyyy-MM-dd, inclusive). Obrigatório.")
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate to,

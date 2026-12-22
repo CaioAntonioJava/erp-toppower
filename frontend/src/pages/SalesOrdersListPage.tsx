@@ -28,6 +28,7 @@ import {
 } from '../types/salesOrder'
 import type { PagedResponse } from '../types/api'
 import { useAuth } from '../context/AuthContext'
+import { formatDate } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos os status' },
@@ -41,19 +42,6 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
-
-/** Formata data ISO (yyyy-MM-dd) em pt-BR. */
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  // Datas do backend vêm como "2026-07-02" (sem hora) ou ISO completo.
-  const d = iso.length === 10 ? new Date(`${iso}T00:00:00`) : new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
 
 export function SalesOrdersListPage() {
   const navigate = useNavigate()
@@ -337,8 +325,8 @@ export function SalesOrdersListPage() {
         title="Cancelar pedido?"
         description={
           confirmCancel?.status === 'FINALIZADO'
-            ? `O pedido ${confirmCancel?.code} será marcado como CANCELADO. Como já estava finalizado, as saídas de estoque serão estornadas automaticamente, devolvendo o saldo dos itens aos produtos. O registro não é apagado.`
-            : `O pedido ${confirmCancel?.code} será marcado como CANCELADO. O registro não é apagado.`
+            ? `O pedido ${confirmCancel?.code} e a cobrança vinculada serão cancelados. Os itens voltarão ao estoque. Se houver recebimentos, estorne-os antes de cancelar.`
+            : `O pedido ${confirmCancel?.code} e a cobrança vinculada serão cancelados. Se houver recebimentos, estorne-os antes de cancelar.`
         }
         confirmText="Cancelar pedido"
         confirmVariant="danger"

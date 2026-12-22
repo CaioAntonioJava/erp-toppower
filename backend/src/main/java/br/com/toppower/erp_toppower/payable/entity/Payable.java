@@ -12,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -56,6 +57,9 @@ import java.time.LocalDate;
 @Entity
 @Table(
         name = "accounts_payable",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_payable_org_access_key",
+                columnNames = {"organization_id", "purchase_invoice_access_key"}),
         indexes = {
                 @Index(name = "idx_payable_status", columnList = "status"),
                 @Index(name = "idx_payable_due_date", columnList = "due_date"),

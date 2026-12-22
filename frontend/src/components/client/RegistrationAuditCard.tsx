@@ -1,4 +1,5 @@
 import { History } from 'lucide-react'
+import { formatDateTime } from '../../lib/format'
 
 interface RegistrationAuditCardProps {
   /** E-mail do usuário que criou o registro (ou null). */
@@ -9,20 +10,6 @@ interface RegistrationAuditCardProps {
   updatedBy: string | null
   /** ISO 8601 — data da última atualização. */
   updatedAt: string
-}
-
-/** Formata uma data ISO em pt-BR (ex: "01/07/2026 às 14:35"). */
-function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 }
 
 /**
@@ -65,7 +52,7 @@ export function RegistrationAuditCard({
             Criado em
           </dt>
           <dd className="mt-1 text-sm text-slate-800 dark:text-slate-200">
-            {formatDateTime(createdAt)}
+            {formatDateTime(createdAt, '—')}
           </dd>
         </div>
         <div>
@@ -81,7 +68,7 @@ export function RegistrationAuditCard({
             Atualizado em
           </dt>
           <dd className="mt-1 text-sm text-slate-800 dark:text-slate-200">
-            {formatDateTime(updatedAt)}
+            {formatDateTime(updatedAt, '—')}
           </dd>
         </div>
       </dl>

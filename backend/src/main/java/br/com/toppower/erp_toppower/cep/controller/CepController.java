@@ -39,7 +39,7 @@ public class CepController {
     @Operation(summary = "Buscar endereço por CEP (base local)",
             description = "Lookup 100% offline na tabela local `ceps`. Não consulta APIs externas. "
                     + "Use para preenchimento automático de endereço em formulários. "
-                    + "Requer que a base tenha sido carregada via POST /api/v1/ceps/import.")
+                    + "Por padrão, a base é carregada na inicialização se a tabela estiver vazia.")
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("isAuthenticated()")
     @ApiResponses({

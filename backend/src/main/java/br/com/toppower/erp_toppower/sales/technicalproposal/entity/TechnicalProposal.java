@@ -39,9 +39,8 @@ import java.util.List;
  * {@code <prefix>-<3 dígitos>-<year>} (ex.: {@code PT-001-2026}) através
  * de {@link #formattedCode()}. A sequência reseta a cada novo ano
  * (volta para {@code 1} quando o ano muda) <b>e é independente por
- * Organization</b>. A trinca {@code (organization_id, prefix, sequence, year)}
- * é única no sistema (constraint {@code uk_technical_proposal_org_code}
- * criada pela migration V25).</p>
+ * Organization</b>. A combinação {@code (organization_id, prefix, sequence, year)}
+ * é única no sistema (restrição {@code uk_technical_proposal_org_code}).</p>
  *
  * <p>O cliente é referenciado por exatamente <b>um</b> dos campos
  * {@link #customerId} ou {@link #companyId}; o serviço de aplicação

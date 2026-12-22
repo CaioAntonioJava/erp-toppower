@@ -5,6 +5,8 @@ import { Button } from './Button'
 interface ConfirmDialogProps {
   open: boolean
   title: string
+  children?: React.ReactNode
+  confirmDisabled?: boolean
   description?: string
   confirmText?: string
   cancelText?: string
@@ -22,6 +24,8 @@ export function ConfirmDialog({
   open,
   title,
   description,
+  children,
+  confirmDisabled,
   confirmText = 'Confirmar',
   cancelText = 'Cancelar',
   confirmVariant = 'primary',
@@ -87,6 +91,7 @@ export function ConfirmDialog({
           </button>
         </div>
 
+        {children && <div className="px-5 pt-4">{children}</div>}
         <div className="flex justify-end gap-2 px-5 py-4">
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>
             {cancelText}
@@ -94,6 +99,7 @@ export function ConfirmDialog({
           <Button
             ref={confirmRef}
             variant={confirmVariant}
+            disabled={confirmDisabled || isLoading}
             onClick={onConfirm}
             isLoading={isLoading}
           >

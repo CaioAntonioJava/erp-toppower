@@ -102,8 +102,11 @@ public class OrganizationController {
     }
 
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Buscar Organization por ID")
+    @Operation(summary = "Buscar Organization por ID",
+            description = "Retorna uma empresa pelo identificador. Acesso restrito a ADMIN — "
+                    + "uma entidade não é escopada por organização.")
     @SecurityRequirement(name = "bearerAuth")
+    @PreAuthorize("hasRole('ADMIN')")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Organization encontrada.",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = OrganizationResponse.class))),

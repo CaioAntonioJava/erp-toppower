@@ -168,7 +168,7 @@ public class PayableReportService {
             parentById.put(p.getId(), p);
         }
 
-        List<PayablePayment> payments = paymentRepository.findByPaymentDateBetween(from, to);
+        List<PayablePayment> payments = paymentRepository.findByEstornadoEmIsNullAndPaymentDateBetween(from, to);
         BigDecimal totalPaid = BigDecimal.ZERO;
         long paymentCount = 0L;
         Map<PeriodKey, FlowAcc> byPeriod = new TreeMap<>();

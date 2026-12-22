@@ -14,6 +14,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -28,7 +29,10 @@ import lombok.Setter;
  * use a entidade {@code Customer}.</p>
  */
 @Entity
-@Table(name = "companies")
+@Table(name = "companies",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_companies_org_cnpj",
+                columnNames = {"organization_id", "cnpj"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -65,9 +69,7 @@ public class Company extends OrganizationScopedEntity {
      * Obrigatório e único. Imutável após o cadastro.
      */
     @ValidCnpj(message = "CNPJ inválido (dígitos verificadores incorretos ou formato incorreto)")
-    // unique = true removido: a unicidade agora é por Organization
-    // (uk_companies_org_cnpj em V22). O Hibernate ddl-auto=update criaria
-    // um índice UNIQUE global que conflitaria com a constraint composta.
+    // A restrição da tabela garante a unicidade do CNPJ por organização.
     @Column(name = "cnpj", nullable = false, length = 20, updatable = false)
     private String cnpj;
 

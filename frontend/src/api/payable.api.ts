@@ -120,13 +120,15 @@ export async function settlePayable(id: number): Promise<PayableResponse> {
   return data
 }
 
-/** DELETE /accounts-payable/{id}/payments/{paymentId} — remove pagamento. */
+/** DELETE /accounts-payable/{id}/payments/{paymentId} — estorna o pagamento preservando o histórico. */
 export async function removePayment(
   id: number,
   paymentId: number,
+  motivo: string,
 ): Promise<PayableResponse> {
   const { data } = await api.delete<PayableResponse>(
     `${BASE}/${id}/payments/${paymentId}`,
+    { data: { motivo } },
   )
   return data
 }

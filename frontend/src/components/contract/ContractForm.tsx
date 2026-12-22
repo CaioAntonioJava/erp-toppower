@@ -425,8 +425,12 @@ export function ContractForm({
       errs.title = 'O título deve ter no máximo 300 caracteres.'
     }
     const priceValue = parseNumber(price)
-    if (price.trim() === '' || priceValue == null) {
+    if (price.trim() === '') {
       errs.price = 'O preço do contrato é obrigatório.'
+    } else if (priceValue == null) {
+      // parseNumber rejeita a forma ambígua ("10.000" = milhar pt-BR ou
+      // decimal en-US); o erro aqui é de formato, não de campo vazio.
+      errs.price = 'Preço inválido — informe como 10.000,00 ou 10000.'
     } else if (priceValue < 0) {
       errs.price = 'O preço do contrato não pode ser negativo.'
     }

@@ -5,6 +5,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -135,8 +139,51 @@ public class ImageEmbedder {
         };
         if (prefix == null) return null;
 
+        if (DATA_PREFIX_PNG.equals(prefix)) {
+            bytes = recortarMargensTransparentes(bytes);
+        }
         String base64 = Base64.getEncoder().encodeToString(bytes);
         return prefix + base64;
+    }
+
+    /** Ajusta apenas a cópia do PDF. A área visível da marca define sua escala no cabeçalho. */
+    private static byte[] recortarMargensTransparentes(byte[] original) {
+        try (var entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(original))) {
+            var leitores = ImageIO.getImageReaders(entrada);
+            if (!leitores.hasNext()) return original;
+            var leitor = leitores.next();
+            try {
+                leitor.setInput(entrada);
+                int largura = leitor.getWidth(0);
+                int altura = leitor.getHeight(0);
+                // Evita decodificar imagens muito grandes uma segunda vez só para ajustar a margem.
+                if ((long) largura * altura > 4_000_000) return original;
+                var imagem = leitor.read(0);
+                if (!imagem.getColorModel().hasAlpha()) return original;
+
+                int esquerda = largura, direita = -1, topo = altura, base = -1;
+                for (int y = 0; y < altura; y++) {
+                    for (int x = 0; x < largura; x++) {
+                        if ((imagem.getRGB(x, y) >>> 24) == 0) continue;
+                        esquerda = Math.min(esquerda, x);
+                        direita = Math.max(direita, x);
+                        topo = Math.min(topo, y);
+                        base = y;
+                    }
+                }
+                if (direita < 0 || (esquerda == 0 && topo == 0 && direita == largura - 1 && base == altura - 1)) {
+                    return original;
+                }
+                var recorte = imagem.getSubimage(esquerda, topo, direita - esquerda + 1, base - topo + 1);
+                var saida = new ByteArrayOutputStream();
+                return ImageIO.write(recorte, "png", saida) ? saida.toByteArray() : original;
+            } finally {
+                leitor.dispose();
+            }
+        } catch (IOException ex) {
+            log.debug("Não foi possível ajustar as margens do logo no PDF.", ex);
+            return original;
+        }
     }
 
     private Path logosDir() {

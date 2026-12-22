@@ -1,3 +1,5 @@
+import { chaveOperacao } from '../../lib/chaveOperacao'
+import { todayIso } from '../../lib/date'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -11,19 +13,7 @@ import type {
 } from '../../types/payable'
 import { formatBRLValue, parseNumber } from '../../lib/money'
 import { toApiError } from '../../lib/errors'
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(`${iso}T00:00:00`)
-  if (Number.isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-  })
-}
+import { formatDate } from '../../lib/format'
 
 interface PayablePaymentModalProps {
   /** Conta a pagar alvo do pagamento (com parcelas). */
@@ -50,7 +40,8 @@ export function PayablePaymentModal({
 }: PayablePaymentModalProps) {
   const [installmentId, setInstallmentId] = useState<number | ''>('')
   const [amount, setAmount] = useState('')
-  const [paymentDate, setPaymentDate] = useState(todayISO())
+  const [paymentDate, setPaymentDate] = useState(todayIso())
+  const [chave, setChave] = useState(chaveOperacao)
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -70,7 +61,8 @@ export function PayablePaymentModal({
     if (open) {
       setInstallmentId('')
       setAmount('')
-      setPaymentDate(todayISO())
+      setPaymentDate(todayIso())
+      setChave(chaveOperacao())
       setNotes('')
       setError(null)
     }
@@ -92,8 +84,16 @@ export function PayablePaymentModal({
   async function handleSubmit() {
     if (!payable || !installmentId) return
     const value = parseNumber(amount)
-    if (value == null || value <= 0) {
-      setError('Valor do pagamento inválido.')
+    if (value == null) {
+      setError(
+        amount.trim()
+          ? 'Valor inválido — informe como 1.500,00 ou 1500.'
+          : 'Informe o valor do pagamento.',
+      )
+      return
+    }
+    if (value <= 0) {
+      setError('Valor do pagamento deve ser maior que zero.')
       return
     }
     if (!paymentDate) {
@@ -104,6 +104,7 @@ export function PayablePaymentModal({
     setError(null)
     try {
       const payload: PayablePaymentRequest = {
+        chaveOperacao: chave,
         amount: value,
         paymentDate,
         notes: notes || null,
@@ -123,7 +124,7 @@ export function PayablePaymentModal({
       ? [{ value: '', label: 'Sem parcelas em aberto' }]
       : openInstallments.map((i) => ({
           value: String(i.id),
-          label: `Parcela ${i.installmentNumber} — vence ${formatDate(i.dueDate)} • saldo R$ ${formatBRLValue(i.balance)}`,
+          label: `Parcela ${i.installmentNumber} — vence ${formatDate(i.dueDate, '—')} • saldo R$ ${formatBRLValue(i.balance)}`,
         }))
 
   return (

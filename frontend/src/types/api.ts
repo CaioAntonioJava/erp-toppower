@@ -22,6 +22,8 @@ export type Module =
   | 'MODULE_PAYABLES'
   | 'MODULE_PURCHASES_IMPORT'
   | 'MODULE_BOLETOS'
+  | 'MODULE_CASH_FLOW'
+  | 'MODULE_CONTRACT_FINANCES'
 
 export type ProfileStatus = 'ATIVO' | 'INATIVO'
 
@@ -146,6 +148,7 @@ export interface LoginRequest {
 
 /** Corpo de POST /api/v1/users (cadastro de usuário pelo admin). */
 export interface RegisterRequest {
+  organizationIds: number[]
   email: string
   password: string
   passwordConfirmation: string

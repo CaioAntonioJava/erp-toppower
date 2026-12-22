@@ -12,15 +12,15 @@ import br.com.toppower.erp_toppower.user.exception.IncorrectPasswordException;
 import br.com.toppower.erp_toppower.user.exception.UserNotFoundException;
 import br.com.toppower.erp_toppower.user.mapper.UserMapper;
 import br.com.toppower.erp_toppower.user.repository.UserRepository;
+import br.com.toppower.erp_toppower.userorganization.dto.UserOrganizationAssignRequest;
+import br.com.toppower.erp_toppower.userorganization.service.UserOrganizationService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 public class UserService {
@@ -28,10 +28,13 @@ public class UserService {
     private final UserRepository userRepository;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
+    private final UserOrganizationService vinculos;
 
     public UserService(UserRepository userRepository,
                        JdbcTemplate jdbcTemplate,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder,
+                       UserOrganizationService vinculos) {
+        this.vinculos = vinculos;
         this.userRepository = userRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
@@ -42,6 +45,10 @@ public class UserService {
      */
     @Transactional
     public UserResponse create(UserCreateRequest request) {
+        if (request.role() != Role.ROLE_ADMIN
+                && (request.organizationIds() == null || request.organizationIds().isEmpty())) {
+            throw new IllegalArgumentException("Selecione pelo menos uma empresa ativa.");
+        }
         if (userRepository.existsByEmail(request.email())) {
             throw new EmailAlreadyExistsException(request.email());
         }
@@ -49,6 +56,11 @@ public class UserService {
         String encodedPassword = passwordEncoder.encode(request.password());
         User user = UserMapper.toEntity(request, encodedPassword);
         User saved = userRepository.save(user);
+        if (request.role() != Role.ROLE_ADMIN) {
+            for (Long empresaId : request.organizationIds()) {
+                vinculos.assign(new UserOrganizationAssignRequest(saved.getId(), empresaId, saved.getRole(), false));
+            }
+        }
 
         return UserMapper.toResponse(saved);
     }
@@ -76,7 +88,8 @@ public class UserService {
         }
 
         if (request.modules() != null) {
-            user.setModules(EnumSet.copyOf(request.modules()));
+            user.getModules().clear();
+            user.getModules().addAll(request.modules());
         }
 
         User saved = userRepository.save(user);

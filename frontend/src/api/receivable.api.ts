@@ -134,13 +134,15 @@ export async function previewInstallments(
   return data
 }
 
-/** DELETE /accounts-receivable/{id}/payments/{paymentId} — remove pagamento. */
+/** DELETE /accounts-receivable/{id}/payments/{paymentId} — estorna o pagamento preservando o histórico. */
 export async function removePayment(
   id: number,
   paymentId: number,
+  motivo: string,
 ): Promise<ReceivableResponse> {
   const { data } = await api.delete<ReceivableResponse>(
     `${BASE}/${id}/payments/${paymentId}`,
+    { data: { motivo } },
   )
   return data
 }

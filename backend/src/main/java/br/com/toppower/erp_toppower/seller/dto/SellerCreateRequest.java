@@ -1,5 +1,6 @@
 package br.com.toppower.erp_toppower.seller.dto;
 
+import br.com.toppower.erp_toppower.common.validation.ValidCpf;
 import br.com.toppower.erp_toppower.seller.enums.SellerStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
@@ -17,27 +18,23 @@ public record SellerCreateRequest(
 
         @Schema(description = "Nome completo do vendedor.", example = "João da Silva",
                 requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 150)
-        @NotBlank(message = "Nome é obrigatório")
+        @NotBlank(message = "Nome completo é obrigatório")
         @Size(max = 150, message = "Nome deve ter no máximo {max} caracteres")
         String name,
 
-        @Schema(description = "E-mail único do vendedor.",
-                example = "joao@toppower.com.br", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 150)
-        @NotBlank(message = "E-mail é obrigatório")
+        @Schema(description = "E-mail único do vendedor, se informado.",
+                example = "joao@toppower.com.br", nullable = true, maxLength = 150)
         @Email(message = "E-mail inválido")
         @Size(max = 150, message = "E-mail deve ter no máximo {max} caracteres")
         String email,
 
-        @Schema(description = "Telefone de contato.", example = "(11) 98765-4321",
-                requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 20)
-        @NotBlank(message = "Telefone é obrigatório")
+        @Schema(description = "Telefone de contato.", example = "(11) 98765-4321", nullable = true, maxLength = 20)
         @Size(max = 20, message = "Telefone deve ter no máximo {max} caracteres")
         String phone,
 
-        @Schema(description = "CPF único (somente dígitos ou formatado).",
-                example = "123.456.789-00",
-                requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 14)
-        @NotBlank(message = "CPF é obrigatório")
+        @Schema(description = "CPF único, se informado (somente dígitos ou formatado).",
+                example = "123.456.789-09", nullable = true, maxLength = 14)
+        @ValidCpf
         @Size(max = 14, message = "CPF deve ter no máximo {max} caracteres")
         @Pattern(regexp = "\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}",
                 message = "CPF deve estar no formato 000.000.000-00 ou conter 11 dígitos")
@@ -57,4 +54,14 @@ public record SellerCreateRequest(
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         SellerStatus status
 ) {
+    public SellerCreateRequest {
+        name = name == null ? null : name.strip();
+        email = opcional(email);
+        phone = opcional(phone);
+        cpf = opcional(cpf);
+    }
+
+    private static String opcional(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.strip();
+    }
 }

@@ -24,22 +24,13 @@ import type { SellerResponse } from '../types/seller'
 import type { RegistrationStatus } from '../types/registration'
 import { useAuth } from '../context/AuthContext'
 import { useEntityList } from '../hooks/useEntityList'
+import { formatDateTime } from '../lib/format'
 
 const STATUS_OPTIONS = [
   { value: 'ALL', label: 'Todos' },
   { value: 'ATIVO', label: 'Ativos' },
   { value: 'INATIVO', label: 'Inativos' },
 ]
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-}
 
 /** Formata o percentual de comissão para a UI (ex: 5.5 → "5,50%"). */
 function formatCommission(rate: number | null | undefined): string {
@@ -239,10 +230,10 @@ export function SellersListPage() {
                         ) : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
-                        {s.cpf}
+                        {s.cpf ?? '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {s.email}
+                        {s.email ?? '—'}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
                         {s.commissionRate != null
@@ -254,7 +245,7 @@ export function SellersListPage() {
                       </td>
                       {isAdmin ? (
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                          {formatDate(s.updatedAt)}
+                          {formatDateTime(s.updatedAt)}
                           {s.updatedBy ? (
                             <div className="text-[10px] text-slate-400 dark:text-slate-500">
                               por {s.updatedBy}

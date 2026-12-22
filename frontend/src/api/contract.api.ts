@@ -18,9 +18,15 @@ interface PageParams {
   size?: number
 }
 
-/** GET /contracts — listagem paginada (status opcional). */
+/** GET /contracts — listagem paginada com filtros combináveis (status, vigência, ano, cliente). */
 export async function listContracts(
-  params: PageParams & { status?: ContractStatus },
+  params: PageParams & {
+    status?: ContractStatus
+    from?: string
+    to?: string
+    year?: number
+    clientType?: ContractClientType
+  },
 ): Promise<PagedResponse<ContractResponse>> {
   const { data } = await api.get<PagedResponse<ContractResponse>>(BASE, {
     params: {
@@ -28,18 +34,26 @@ export async function listContracts(
       size: params.size ?? 20,
       sort: 'validityDate,desc',
       status: params.status,
+      from: params.from,
+      to: params.to,
+      year: params.year,
+      clientType: params.clientType,
     },
   })
   return data
 }
 
 /**
- * GET /contracts/search — busca flexível.
- * Aceita query e/ou status. Sem nenhum filtro, retorna todos paginados.
+ * GET /contracts/search — busca flexível com filtros combináveis.
+ * Todos os parâmetros são opcionais; sem nenhum filtro retorna tudo.
  */
 export async function searchContracts(params: {
   query?: string
   status?: ContractStatus
+  from?: string
+  to?: string
+  year?: number
+  clientType?: ContractClientType
   page?: number
   size?: number
 }): Promise<PagedResponse<ContractResponse>> {
@@ -52,6 +66,10 @@ export async function searchContracts(params: {
         sort: 'validityDate,desc',
         query: params.query,
         status: params.status,
+        from: params.from,
+        to: params.to,
+        year: params.year,
+        clientType: params.clientType,
       },
     },
   )

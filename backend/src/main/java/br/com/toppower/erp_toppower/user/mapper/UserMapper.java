@@ -23,7 +23,7 @@ public final class UserMapper {
         user.setEmail(request.email());
         user.setPassword(encodedPassword);
         user.setRole(request.role());
-        user.setModules(request.modules() == null ? Set.of() : EnumSet.copyOf(request.modules()));
+        if (request.modules() != null) user.getModules().addAll(request.modules());
         return user;
     }
 
@@ -40,6 +40,6 @@ public final class UserMapper {
         if (user.getRole() == Role.ROLE_ADMIN || user.getRole() == Role.ROLE_MANAGER) {
             return EnumSet.allOf(Module.class);
         }
-        return user.getModules() == null ? Set.of() : EnumSet.copyOf(user.getModules());
+        return user.getModules() == null ? Set.of() : Set.copyOf(user.getModules());
     }
 }

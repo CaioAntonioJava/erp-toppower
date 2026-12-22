@@ -22,7 +22,7 @@ class UserMapperTest {
     void toEntity_mapeiaCamposCorretamente() {
         UserCreateRequest request = new UserCreateRequest(
                 "user@email.com", "senha123", "senha123",
-                Role.ROLE_MANAGER, EnumSet.of(Module.MODULE_COMPANIES, Module.MODULE_CUSTOMERS));
+                Role.ROLE_MANAGER, EnumSet.of(Module.MODULE_COMPANIES, Module.MODULE_CUSTOMERS), Set.of(1L));
 
         User result = UserMapper.toEntity(request, "encodedPassword");
 
@@ -36,10 +36,18 @@ class UserMapperTest {
     void toEntity_modulesNulo_usaSetVazio() {
         UserCreateRequest request = new UserCreateRequest(
                 "user@email.com", "senha123", "senha123",
-                Role.ROLE_EMPLOYEE, null);
+                Role.ROLE_EMPLOYEE, null, Set.of(1L));
 
         User result = UserMapper.toEntity(request, "encoded");
         assertTrue(result.getModules().isEmpty());
+    }
+
+    @Test
+    void funcionarioSemModulosPodeSerCadastradoSemReceberPermissoes() {
+        var pedido = new UserCreateRequest("teste@example.com", "senha123", "senha123",
+                Role.ROLE_EMPLOYEE, Set.of(), Set.of(1L));
+        var usuario = UserMapper.toEntity(pedido, "senhaCodificada");
+        assertTrue(UserMapper.toResponse(usuario).modules().isEmpty());
     }
 
     @Test

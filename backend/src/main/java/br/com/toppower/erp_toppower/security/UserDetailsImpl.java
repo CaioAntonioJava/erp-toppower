@@ -2,14 +2,13 @@ package br.com.toppower.erp_toppower.security;
 
 import br.com.toppower.erp_toppower.user.entity.User;
 import br.com.toppower.erp_toppower.user.enums.Module;
-import br.com.toppower.erp_toppower.user.enums.Role;
+import br.com.toppower.erp_toppower.user.mapper.UserMapper;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -35,10 +34,7 @@ public record UserDetailsImpl(Long id, String email, String password, String rol
      * concedidos para EMPLOYEE.
      */
     static Set<Module> effectiveModules(User user) {
-        if (user.getRole() == Role.ROLE_ADMIN || user.getRole() == Role.ROLE_MANAGER) {
-            return EnumSet.allOf(Module.class);
-        }
-        return user.getModules() == null ? Set.of() : EnumSet.copyOf(user.getModules());
+        return UserMapper.effectiveModules(user);
     }
 
     @Override

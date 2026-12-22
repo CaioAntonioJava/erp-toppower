@@ -34,6 +34,7 @@ import br.com.toppower.erp_toppower.sales.technicalproposal.repository.Technical
 import br.com.toppower.erp_toppower.sales.technicalproposal.repository.TechnicalProposalServiceItemRepository;
 import br.com.toppower.erp_toppower.receivable.repository.ReceivableRepository;
 import br.com.toppower.erp_toppower.receivable.service.ReceivableService;
+import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -111,6 +112,10 @@ public class TechnicalProposalService {
 
     @Transactional
     public TechnicalProposalResponse create(TechnicalProposalCreateRequest request) {
+        // O bloqueio precede a primeira leitura que pode abrir um snapshot no MySQL.
+        Long organizationId = OrganizationContext.require();
+        organizationRepository.findByIdForUpdate(organizationId)
+                .orElseThrow(() -> new OrganizationNotFoundException(organizationId));
         validateClientReference(request.customerId(), request.companyId(), true);
         validateCarrierReference(request.carrierId(), true);
         validateItemsPresence(request.serviceItems(), request.productItems());
@@ -489,10 +494,8 @@ public class TechnicalProposalService {
     /**
      * Resolve o prefixo de Proposta Técnica da {@code Organization}
      * ativa ({@link OrganizationContext}). Lança exceção de negócio
-     * quando a Organization não tiver prefixo configurado (situação
-     * que não deve ocorrer com o cadastro obrigatório + migration V25,
-     * mas é tratada explicitamente para falhar de forma clara em vez
-     * de gerar um código inválido como "-001-2026").
+     * quando a organização não tiver prefixo configurado para evitar
+     * um código inválido como "-001-2026".
      */
     private String currentOrgProposalPrefix() {
         Long orgId = OrganizationContext.require();

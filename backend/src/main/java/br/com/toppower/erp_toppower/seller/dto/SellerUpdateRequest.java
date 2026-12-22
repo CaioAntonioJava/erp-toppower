@@ -13,12 +13,14 @@ import java.math.BigDecimal;
 
 /**
  * Atualização parcial do vendedor (PATCH). Todos os campos são opcionais:
- * envie apenas os campos que deseja alterar.
+ * envie apenas os campos que deseja alterar. Envie uma string vazia
+ * para remover o CPF, o telefone ou o e-mail.
  */
 @Schema(name = "SellerUpdateRequest", description = "Dados para atualização parcial de um vendedor (PATCH).")
 public record SellerUpdateRequest(
 
         @Schema(description = "Novo nome completo.", maxLength = 150)
+        @Size(min = 1, message = "Nome completo é obrigatório")
         @Size(max = 150, message = "Nome deve ter no máximo {max} caracteres")
         String name,
 
@@ -33,7 +35,7 @@ public record SellerUpdateRequest(
 
         @Schema(description = "Novo CPF.", maxLength = 14)
         @Size(max = 14, message = "CPF deve ter no máximo {max} caracteres")
-        @Pattern(regexp = "\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}",
+        @Pattern(regexp = "(?:\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2})?",
                 message = "CPF deve estar no formato 000.000.000-00 ou conter 11 dígitos")
         String cpf,
 
@@ -48,4 +50,10 @@ public record SellerUpdateRequest(
                 allowableValues = {"ATIVO", "INATIVO"})
         SellerStatus status
 ) {
+    public SellerUpdateRequest {
+        name = name == null ? null : name.strip();
+        email = email == null ? null : email.strip();
+        phone = phone == null ? null : phone.strip();
+        cpf = cpf == null ? null : cpf.strip();
+    }
 }

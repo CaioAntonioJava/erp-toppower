@@ -22,16 +22,7 @@ import {
 import type { ServiceTemplateResponse } from '../types/servicetemplate'
 import type { PagedResponse } from '../types/api'
 import { toApiError } from '../lib/errors'
-
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-}
+import { formatDateTime } from '../lib/format'
 
 /** Extrai o texto puro de um HTML, removendo tags. */
 function stripHtml(html: string | null | undefined): string {
@@ -202,7 +193,7 @@ export function ServiceTemplatesListPage() {
                       {s.description ? stripHtml(s.description) : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                      {formatDate(s.updatedAt)}
+                      {formatDateTime(s.updatedAt)}
                       {s.updatedBy ? (
                         <div className="text-[10px] text-slate-400 dark:text-slate-500">
                           por {s.updatedBy}

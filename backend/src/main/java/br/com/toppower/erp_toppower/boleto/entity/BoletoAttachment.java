@@ -3,6 +3,7 @@ package br.com.toppower.erp_toppower.boleto.entity;
 import br.com.toppower.erp_toppower.common.entity.OrganizationScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,7 +19,11 @@ import lombok.Setter;
  * {@link Boleto} via {@code boletoId}.</p>
  */
 @Entity
-@Table(name = "boleto_attachments")
+@Table(name = "boleto_attachments",
+        indexes = {
+                @Index(name = "idx_boleto_attachments_boleto_id", columnList = "boleto_id"),
+                @Index(name = "idx_boleto_attachments_organization_id", columnList = "organization_id")
+        })
 @Getter
 @Setter
 @NoArgsConstructor

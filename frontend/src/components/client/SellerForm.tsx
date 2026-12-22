@@ -61,27 +61,22 @@ export function SellerForm({
   function validateAll(): boolean {
     const errs: Record<string, string> = {}
 
-    if (!name.trim()) errs.name = 'Nome é obrigatório.'
+    if (!name.trim()) errs.name = 'Nome completo é obrigatório.'
 
-    if (!email.trim()) {
-      errs.email = 'E-mail é obrigatório.'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = 'E-mail inválido.'
     }
 
-    if (!phone.trim()) {
-      errs.phone = 'Telefone é obrigatório.'
-    } else if (phone.replace(/\D/g, '').length < 10) {
+    if (phone.trim() && phone.replace(/\D/g, '').length < 10) {
       errs.phone = 'Telefone incompleto.'
     }
 
-    const cpfDigits = cpf.replace(/\D/g, '')
-    if (!cpf.trim()) {
-      errs.cpf = 'CPF é obrigatório.'
-    } else if (cpfDigits.length !== 11) {
-      errs.cpf = 'CPF deve conter 11 dígitos.'
-    } else if (!isValidCpf(cpf)) {
-      errs.cpf = 'CPF inválido (dígitos verificadores).'
+    if (cpf.trim()) {
+      if (cpf.replace(/\D/g, '').length !== 11) {
+        errs.cpf = 'CPF deve conter 11 dígitos.'
+      } else if (!isValidCpf(cpf)) {
+        errs.cpf = 'CPF inválido (dígitos verificadores).'
+      }
     }
 
     if (commissionRate.trim()) {
@@ -105,34 +100,26 @@ export function SellerForm({
     markAllTouched()
     if (!validateAll()) return
 
-    const commission = parseCommission(commissionRate)
+    // No PATCH, uma string vazia remove um dado preenchido anteriormente.
+    const vazio = isEdit ? '' : undefined
+    const payload = {
+      name: name.trim(),
+      email: email.trim() || vazio,
+      phone: phone.trim() || vazio,
+      cpf: cpf.replace(/\D/g, '') || vazio,
+      commissionRate: parseCommission(commissionRate),
+      status,
+    }
 
     try {
-      if (isEdit && seller) {
-        const payload: SellerUpdateRequest = {
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          cpf: cpf.replace(/\D/g, ''),
-          commissionRate: commission,
-          status,
-        }
+      if (isEdit) {
         await onSaveUpdate(payload)
         setSuccess('Vendedor atualizado com sucesso!')
-        reset()
       } else {
-        const payload: SellerCreateRequest = {
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          cpf: cpf.replace(/\D/g, ''),
-          commissionRate: commission,
-          status,
-        }
         await onSaveCreate(payload)
         setSuccess('Vendedor criado com sucesso!')
-        reset()
       }
+      reset()
     } catch (err) {
       const apiErr = toApiError(err)
       setFormError(apiErr.message)
@@ -156,7 +143,7 @@ export function SellerForm({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h3 className="mb-1 text-base font-semibold">Identificação</h3>
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-          Dados pessoais e percentual de comissão do vendedor.
+          Apenas o nome completo é obrigatório.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -175,7 +162,6 @@ export function SellerForm({
             onChange={(e) => setCpf(maskCpf(e.target.value))}
             onBlur={getBlurHandler('cpf')}
             error={shouldShowError('cpf', fieldErrors.cpf)}
-            required
             maxLength={14}
           />
           <Input
@@ -185,7 +171,7 @@ export function SellerForm({
             onChange={(e) => setEmail(e.target.value)}
             onBlur={getBlurHandler('email')}
             error={shouldShowError('email', fieldErrors.email)}
-            required
+            maxLength={150}
           />
           <Input
             label="Telefone"
@@ -193,7 +179,6 @@ export function SellerForm({
             onChange={(e) => setPhone(maskPhone(e.target.value))}
             onBlur={getBlurHandler('phone')}
             error={shouldShowError('phone', fieldErrors.phone)}
-            required
           />
           <Input
             label="Comissão (%)"
