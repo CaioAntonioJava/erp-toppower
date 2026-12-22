@@ -45,7 +45,10 @@ public record UserCreateRequest(
         @Schema(description = "Módulos (paineis) acessíveis ao usuário. Relevantes apenas para " +
                 "ROLE_EMPLOYEE; ROLE_ADMIN e ROLE_MANAGER recebem todos os módulos automaticamente.",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-        Set<Module> modules
+        Set<Module> modules,
+
+        @Schema(description = "Empresas ativas. Obrigatório para gestores e funcionários.")
+        Set<@NotNull(message = "Empresa inválida") Long> organizationIds
 ) {
 
     /**

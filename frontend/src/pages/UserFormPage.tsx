@@ -9,7 +9,6 @@ import { Alert } from '../components/ui/Alert'
 import { Spinner } from '../components/ui/Spinner'
 import { createUser, getUser, updateUser } from '../api/user.api'
 import { listAll } from '../api/organization.api'
-import { assignUserToOrganization } from '../api/userOrganization.api'
 import { MODULES, MODULE_SECTIONS } from '../lib/modules'
 import type {
   Module,
@@ -101,6 +100,7 @@ export function UserFormPage() {
   }, [id, isEdit])
 
   useEffect(() => {
+    if (isEdit) return
     let cancelled = false
     setLoadingOrgs(true)
     setOrgsError(null)
@@ -120,7 +120,7 @@ export function UserFormPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [isEdit])
 
   function update(field: keyof FormState, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -174,11 +174,6 @@ export function UserFormPage() {
     return Object.keys(next).length === 0
   }
 
-  /**
-   * Cria o usuário e, em seguida, vincula cada Organization selecionada.
-   * Se algum vínculo falhar no meio do caminho, o usuário permanece criado
-   * e o erro é exibido com a lista do que foi vinculado com sucesso.
-   */
   async function handleCreate() {
     const modulesForRole =
       form.role === 'ROLE_EMPLOYEE' ? Array.from(selectedModules) : []
@@ -189,48 +184,11 @@ export function UserFormPage() {
       passwordConfirmation: form.passwordConfirmation,
       role: form.role,
       modules: modulesForRole,
+      organizationIds: form.role === 'ROLE_ADMIN' ? [] : Array.from(selectedOrgIds, Number),
     }
 
-    const createdUser = await createUser(payload)
-
-    // ===== vínculos =====
-    if (selectedOrgIds.size === 0) {
-      navigate('/users', { replace: true })
-      return
-    }
-
-    const linked: string[] = []
-    const failed: { orgName: string; reason: string }[] = []
-    const orgsToLink = orgs.filter((o) => selectedOrgIds.has(String(o.id)))
-
-    for (const org of orgsToLink) {
-      try {
-        await assignUserToOrganization({
-          userId: createdUser.id,
-          organizationId: org.id,
-          role: form.role,
-          isDefault: false,
-        })
-        linked.push(org.corporateName)
-      } catch (err) {
-        failed.push({
-          orgName: org.corporateName,
-          reason: toApiError(err).message,
-        })
-      }
-    }
-
-    if (failed.length === 0) {
-      navigate('/users', { replace: true })
-      return
-    }
-
-    setSubmitError(
-      `Usuário "${createdUser.email}" criado. ` +
-        `Vínculos realizados: ${linked.length}/${orgsToLink.length}. ` +
-        `Falhas: ${failed.map((f) => `${f.orgName} (${f.reason})`).join('; ')}. ` +
-        `Tente vincular manualmente pela gestão de usuários.`,
-    )
+    await createUser(payload)
+    navigate('/users', { replace: true })
   }
 
   /**
@@ -252,6 +210,10 @@ export function UserFormPage() {
     e.preventDefault()
     setSubmitError(null)
     if (!validate()) return
+    if (!isEdit && form.role !== 'ROLE_ADMIN' && selectedOrgIds.size === 0) {
+      setSubmitError('Selecione pelo menos uma empresa ativa.')
+      return
+    }
 
     setSaving(true)
     try {
@@ -474,7 +436,7 @@ export function UserFormPage() {
           ) : null}
 
           {/* ===== Bloco de seleção de empresas ===== */}
-          <section className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <section hidden={form.role === 'ROLE_ADMIN'} className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -489,10 +451,9 @@ export function UserFormPage() {
                   ) : null}
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Selecione as empresas às quais este usuário terá acesso.{' '}
                   {isEdit
                     ? 'Os vínculos são gerenciados pela listagem.'
-                    : 'Opcional — você pode vincular depois.'}
+                    : 'O acesso exige vínculo com pelo menos uma empresa ativa.'}
                 </p>
               </div>
             </div>

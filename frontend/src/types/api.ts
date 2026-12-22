@@ -148,6 +148,7 @@ export interface LoginRequest {
 
 /** Corpo de POST /api/v1/users (cadastro de usuário pelo admin). */
 export interface RegisterRequest {
+  organizationIds: number[]
   email: string
   password: string
   passwordConfirmation: string

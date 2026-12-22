@@ -1,6 +1,7 @@
 package br.com.toppower.erp_toppower.userorganization.service;
 
 import br.com.toppower.erp_toppower.organization.entity.Organization;
+import br.com.toppower.erp_toppower.organization.enums.OrganizationStatus;
 import br.com.toppower.erp_toppower.organization.exception.OrganizationNotFoundException;
 import br.com.toppower.erp_toppower.organization.repository.OrganizationRepository;
 import br.com.toppower.erp_toppower.user.entity.User;
@@ -40,6 +41,9 @@ public class UserOrganizationService {
         Organization org = organizationRepository.findById(request.organizationId())
                 .orElseThrow(() -> new OrganizationNotFoundException(request.organizationId()));
 
+        if (org.getStatus() != OrganizationStatus.ATIVO) {
+            throw new IllegalArgumentException("A empresa selecionada está inativa.");
+        }
         if (userOrganizationRepository.existsByUserIdAndOrganizationId(
                 request.userId(), request.organizationId())) {
             throw new DuplicateUserOrganizationException();
