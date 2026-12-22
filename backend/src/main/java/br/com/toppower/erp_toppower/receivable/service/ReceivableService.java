@@ -210,6 +210,20 @@ public class ReceivableService {
         return toResponseWithDetails(saved);
     }
 
+    /** O pedido já está bloqueado. Verifica também títulos cancelados manualmente com baixa parcial. */
+    @Transactional
+    public void cancelarPorPedido(Long pedidoId) {
+        for (Receivable conta : repository.findAllBySalesOrderId(pedidoId)) {
+            if (conta.getPaidAmount().signum() > 0 || conta.getStatus() == ReceivableStatus.PAGO) {
+                throw new ReceivableBusinessException(
+                        "Estorne os recebimentos deste pedido antes de cancelá-lo.");
+            }
+            if (conta.getStatus() != ReceivableStatus.CANCELADO) {
+                cancel(conta.getId());
+            }
+        }
+    }
+
     /**
      * Soft delete: marca a conta como CANCELADA. Cancela também as
      * parcelas ABERTO (sem pagamentos). Bloqueada para contas PAGO.
@@ -250,6 +264,9 @@ public class ReceivableService {
             throw new ReceivableBusinessException(
                     "Apenas contas CANCELADAS podem ser reativadas. Status atual: "
                             + r.getStatus());
+        }
+        if (r.getSalesOrderId() != null && repository.pedidoCancelado(r.getSalesOrderId())) {
+            throw new ReceivableBusinessException("Não é possível reativar a cobrança de um pedido cancelado.");
         }
         // Reativa parcelas CANCELADAS sem pagamentos.
         List<ReceivableInstallment> installments =

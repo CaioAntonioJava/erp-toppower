@@ -460,7 +460,7 @@ public class SalesOrderService {
     // ---------------------------------------------------------------------
 
     /**
-     * Cancela o pedido (soft via status).
+     * Cancela o pedido e a cobrança na mesma transação, após o estorno de eventuais recebimentos.
      *
      * <p>Comportamento por status de origem:</p>
      * <ul>
@@ -481,6 +481,7 @@ public class SalesOrderService {
         if (o.getStatus() == SalesOrderStatus.CANCELADO) {
             throw new SalesOrderBusinessException("Pedido já está cancelado.");
         }
+        receivableService.cancelarPorPedido(o.getId());
         if (o.getStatus() == SalesOrderStatus.FINALIZADO) {
             // Devolve o estoque das saídas ainda não estornadas deste pedido.
             stockService.estornarSaidasPorOrigem(

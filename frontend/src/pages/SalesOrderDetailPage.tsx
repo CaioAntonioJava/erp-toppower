@@ -506,8 +506,8 @@ export function SalesOrderDetailPage() {
         title="Cancelar pedido?"
         description={
           salesOrder.status === 'FINALIZADO'
-            ? `O pedido ${salesOrder.code} será marcado como CANCELADO. Como já estava finalizado, as saídas de estoque serão estornadas automaticamente, devolvendo o saldo dos itens aos produtos. O registro não é apagado.`
-            : `O pedido ${salesOrder.code} será marcado como CANCELADO. O registro não é apagado. Pedidos CANCELADOS não podem ser revertidos.`
+            ? `O pedido ${salesOrder.code} e a cobrança vinculada serão cancelados. Os itens voltarão ao estoque. Se houver recebimentos, estorne-os antes de cancelar.`
+            : `O pedido ${salesOrder.code} e a cobrança vinculada serão cancelados. Se houver recebimentos, estorne-os antes de cancelar. Pedidos CANCELADOS não podem ser revertidos.`
         }
         confirmText="Cancelar pedido"
         confirmVariant="danger"

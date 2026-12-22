@@ -214,9 +214,15 @@ class ConcorrenciaMySqlTest {
             item.setTotalPrice(BigDecimal.ONE);
             em.persist(item);
         });
+        var conta = receber.generateFromSalesOrder(pedido, BigDecimal.TEN).orElseThrow();
         assertThat(executarEmParalelo(() -> pedidos.advanceStatus(pedido.getId()))).isOne();
         assertThat(produtos.findById(produto.getId()).orElseThrow().getStockQuantity()).isEqualByComparingTo("9");
         assertThat(executarEmParalelo(() -> pedidos.cancel(pedido.getId()))).isOne();
         assertThat(produtos.findById(produto.getId()).orElseThrow().getStockQuantity()).isEqualByComparingTo("10");
+        var cancelada = receber.getById(conta.getId());
+        assertThat(cancelada.status()).isEqualTo(ReceivableStatus.CANCELADO);
+        assertThat(cancelada.installments()).isNotEmpty()
+                .allMatch(parcela -> parcela.status() == ReceivableStatus.CANCELADO);
+        assertThatThrownBy(() -> receber.activate(conta.getId())).isInstanceOf(ReceivableBusinessException.class);
     }
 }

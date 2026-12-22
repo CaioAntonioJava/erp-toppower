@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -21,6 +22,15 @@ public interface ReceivableRepository extends JpaRepository<Receivable, Long>,
     /** Serializa alterações do mesmo registro antes de consultar os dados dependentes. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Receivable> findForUpdateById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Receivable> findAllBySalesOrderId(Long salesOrderId);
+
+    @Query("""
+            SELECT COUNT(p) > 0 FROM SalesOrder p
+            WHERE p.id = :id AND p.status = br.com.toppower.erp_toppower.sales.salesorder.enums.SalesOrderStatus.CANCELADO
+            """)
+    boolean pedidoCancelado(@Param("id") Long id);
 
     Page<Receivable> findByStatus(ReceivableStatus status, Pageable pageable);
 
