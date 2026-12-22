@@ -115,8 +115,7 @@ export function UserFormPage() {
         setOrgs([])
       })
       .finally(() => {
-        if (!cancelled) return
-        setLoadingOrgs(false)
+        if (!cancelled) setLoadingOrgs(false)
       })
     return () => {
       cancelled = true
